@@ -8,7 +8,6 @@ import {
   adminSetUserBanned,
 } from "@/lib/admin/service";
 import { requireAdminAction } from "@/lib/auth/action-guards";
-import { setTheme } from "@/lib/settings";
 import { errorToFormState, formString, type FormState } from "@/lib/forms";
 
 export async function adminSetReportStatusAction(
@@ -71,20 +70,4 @@ export async function adminSetUserBannedAction(
     ok: true,
     message: banned ? "Пользователь заблокирован." : "Пользователь разблокирован.",
   };
-}
-
-export async function setThemeAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  void _prev;
-  const user = await requireAdminAction("/admin/design");
-  const theme = formString(formData, "theme");
-
-  try {
-    setTheme(getDb(), user.id, theme, new Date());
-  } catch (error) {
-    return errorToFormState(error);
-  }
-
-  revalidatePath("/", "layout");
-  revalidatePath("/admin/design");
-  return { ok: true, message: "Тема включена." };
 }

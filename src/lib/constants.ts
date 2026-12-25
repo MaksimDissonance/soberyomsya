@@ -216,6 +216,13 @@ export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === "string" && (THEME_IDS as readonly string[]).includes(value);
 }
 
+export const THEME_COOKIE = "soberyomsya_theme";
+
+/** Тема оформления хранится в cookie браузера; по умолчанию — первый вариант. */
+export function resolveTheme(value: string | null | undefined): ThemeId {
+  return isThemeId(value) ? value : DEFAULT_THEME;
+}
+
 export const LIMITS = {
   emailMax: 254,
   passwordMin: 8,

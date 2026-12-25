@@ -1,14 +1,12 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState } from "react";
 import {
   adminHideActivityAction,
   adminSetReportStatusAction,
   adminSetUserBannedAction,
-  setThemeAction,
 } from "@/app/actions/admin";
-import type { ReportStatus, ThemeId } from "@/lib/constants";
+import type { ReportStatus } from "@/lib/constants";
 import type { FormState } from "@/lib/forms";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { NoticeBanner } from "@/components/ui/notice-banner";
@@ -162,44 +160,5 @@ export function AdminUserBanButton({
         </p>
       )}
     </div>
-  );
-}
-
-export function ThemeApplyButton({
-  themeId,
-  themeName,
-  current,
-}: {
-  themeId: ThemeId;
-  themeName: string;
-  current: boolean;
-}) {
-  const [state, action, pending] = useActionState(setThemeAction, null);
-  const router = useRouter();
-
-  useEffect(() => {
-    if (state?.ok) {
-      document.documentElement.setAttribute("data-theme", themeId);
-      router.replace("/admin/design?saved=1");
-      router.refresh();
-    }
-  }, [state, themeId, router]);
-
-  return (
-    <form action={action} className="space-y-2">
-      <input type="hidden" name="theme" value={themeId} />
-      <button
-        type="submit"
-        className={`btn btn-block ${current ? "btn-soft" : "btn-primary"}`}
-        disabled={current || pending}
-      >
-        {current ? "Тема активна" : pending ? "Применяем…" : `Включить «${themeName}»`}
-      </button>
-      {state && !state.ok && state.message && (
-        <p className="field-error" role="alert">
-          {state.message}
-        </p>
-      )}
-    </form>
   );
 }

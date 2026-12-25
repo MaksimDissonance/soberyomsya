@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Plus, ShieldOff } from "lucide-react";
+import { CalendarDays, Palette, Plus, ShieldOff } from "lucide-react";
 import { requireCompleteUserPage } from "@/lib/auth/current-user";
 import { getDb } from "@/lib/db";
 import { listMyActivities } from "@/lib/activities/service";
@@ -67,6 +67,10 @@ export default async function MePage({
             <div className="flex flex-wrap gap-2">
               <Link href="/me/edit" className="btn btn-dark btn-sm">
                 Редактировать профиль
+              </Link>
+              <Link href="/settings" className="btn btn-outline btn-sm">
+                <Palette size={15} aria-hidden="true" />
+                Оформление
               </Link>
             </div>
           </div>

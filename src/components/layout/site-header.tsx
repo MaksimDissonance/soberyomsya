@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { LogOut, Palette } from "lucide-react";
 import type { CurrentUser } from "@/lib/types";
 import { logoutAction } from "@/app/actions/auth";
 import { Logo } from "@/components/ui/logo";
@@ -38,6 +38,14 @@ export function SiteHeader({ user }: { user: CurrentUser | null }) {
         </nav>
 
         <div className="flex items-center gap-2">
+          <Link
+            href="/settings"
+            className="icon-btn"
+            aria-label="Настройки оформления"
+            title="Настройки оформления"
+          >
+            <Palette size={18} aria-hidden="true" />
+          </Link>
           {user ? (
             <>
               <Link

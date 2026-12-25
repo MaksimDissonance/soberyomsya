@@ -81,7 +81,7 @@ test("лимит мест, передача роли, отмена и досту
   ]);
 });
 
-test("жалобы, личная блокировка, админка, бан и переключение тем", async ({ browser }) => {
+test("жалобы, личная блокировка, админка, бан и личные темы оформления", async ({ browser }) => {
   test.setTimeout(210_000);
   const suffix = Date.now().toString(36);
   const activityTitle = `Встреча для жалоб ${suffix}`;
@@ -256,40 +256,47 @@ test("жалобы, личная блокировка, админка, бан и
   await loginPage.waitForURL((url) => url.pathname === "/", { timeout: 20_000 });
   await expect(loginPage.getByRole("heading", { name: "Чем займёмся?" })).toBeVisible();
 
-  // Переключение тем: Tinder Red → проверка на сайте → возврат к Clean Blue.
-  await admin.page.goto("/admin/design", { waitUntil: "networkidle" });
-  await expect(admin.page.locator("html")).toHaveAttribute("data-theme", "clean-blue");
-  const redSection = admin.page.locator("section", {
-    has: admin.page.getByRole("heading", { name: "Tinder Red", exact: true }),
-  });
-  await redSection.getByRole("button", { name: "Включить «Tinder Red»" }).click();
-  await expect(admin.page.locator("html")).toHaveAttribute("data-theme", "tinder-red", {
-    timeout: 15_000,
-  });
-  await expect(admin.page.getByText("Тема применена для всего приложения.")).toBeVisible();
-
-  await guestPage.goto("/", { waitUntil: "networkidle" });
-  await expect(guestPage.locator("html")).toHaveAttribute("data-theme", "tinder-red");
-
-  await admin.page.goto("/admin/design", { waitUntil: "networkidle" });
-  await expect(admin.page.getByText("Активна").first()).toBeVisible();
-  const blueSection = admin.page.locator("section", {
-    has: admin.page.getByRole("heading", { name: "Чистый синий", exact: true }),
-  });
-  await blueSection.getByRole("button", { name: "Включить «Чистый синий»" }).click();
-  await expect(admin.page.locator("html")).toHaveAttribute("data-theme", "clean-blue", {
-    timeout: 15_000,
-  });
-
-  // Публичная витрина показывает все пять тем.
-  await guestPage.goto("/design", { waitUntil: "networkidle" });
+  // Личная тема оформления: выбор в настройках, по умолчанию — Clean Blue.
+  await guestPage.goto("/settings", { waitUntil: "networkidle" });
+  await expect(guestPage.locator("html")).toHaveAttribute("data-theme", "clean-blue");
   await expect(
-    guestPage.getByRole("heading", { name: "Пять настроений одного приложения" }),
+    guestPage.getByRole("heading", { name: "Оформление приложения" }),
   ).toBeVisible();
   await expect(guestPage.locator("section.theme-frame")).toHaveCount(5);
-  for (const theme of ["clean-blue", "tinder-red", "twinby-soft", "blue-soft", "red-bold"]) {
-    await expect(guestPage.locator(`section.theme-frame[data-theme="${theme}"]`)).toHaveCount(1);
-  }
+
+  const redSection = guestPage.locator("section", {
+    has: guestPage.getByRole("heading", { name: "Tinder Red", exact: true }),
+  });
+  await redSection.getByRole("button", { name: "Выбрать «Tinder Red»" }).click();
+  await expect(guestPage.locator("html")).toHaveAttribute("data-theme", "tinder-red", {
+    timeout: 15_000,
+  });
+  await expect(
+    guestPage.getByText("Тема сохранена. Она применяется только в этом браузере"),
+  ).toBeVisible();
+
+  // Выбор сохраняется в этом браузере и переживает переходы и перезагрузку.
+  await guestPage.goto("/", { waitUntil: "networkidle" });
+  await expect(guestPage.locator("html")).toHaveAttribute("data-theme", "tinder-red");
+  await guestPage.reload({ waitUntil: "networkidle" });
+  await expect(guestPage.locator("html")).toHaveAttribute("data-theme", "tinder-red");
+
+  // Другой браузер видит тему по умолчанию — настройка личная, не глобальная.
+  const otherThemeCtx = await browser.newContext();
+  const otherThemePage = await otherThemeCtx.newPage();
+  await otherThemePage.goto("/", { waitUntil: "networkidle" });
+  await expect(otherThemePage.locator("html")).toHaveAttribute("data-theme", "clean-blue");
+  await otherThemeCtx.close();
+
+  // Возвращаем тему по умолчанию в гостевом браузере.
+  await guestPage.goto("/settings", { waitUntil: "networkidle" });
+  const blueSection = guestPage.locator("section", {
+    has: guestPage.getByRole("heading", { name: "Чистый синий", exact: true }),
+  });
+  await blueSection.getByRole("button", { name: "Выбрать «Чистый синий»" }).click();
+  await expect(guestPage.locator("html")).toHaveAttribute("data-theme", "clean-blue", {
+    timeout: 15_000,
+  });
 
   await Promise.all([
     admin.context.close(),

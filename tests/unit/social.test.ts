@@ -14,7 +14,6 @@ import {
   listReportsForAdmin,
 } from "@/lib/admin/service";
 import { getSessionUser, requestPasswordReset, signIn, signUp } from "@/lib/auth/service";
-import { getTheme, setTheme } from "@/lib/settings";
 import { reportActivity, reportUser } from "@/lib/reports/service";
 import {
   blockUser,
@@ -389,22 +388,3 @@ describe("админка: жалобы, скрытие, бан", () => {
   });
 });
 
-describe("темы оформления", () => {
-  it("хранит глобальную тему, проверяет права и откатывается к clean-blue", async () => {
-    const db = makeDb();
-    const admin = await makeUser(db, { admin: true });
-    const anna = await makeUser(db);
-
-    expect(getTheme(db)).toBe("clean-blue");
-    expectAppError(() => setTheme(db, anna, "tinder-red", NOW), "FORBIDDEN");
-    const invalid = expectAppError(() => setTheme(db, admin, "neon", NOW), "VALIDATION");
-    expect(invalid.fieldErrors?.theme).toBeTruthy();
-    expect(getTheme(db)).toBe("clean-blue");
-
-    expect(setTheme(db, admin, "tinder-red", NOW)).toBe("tinder-red");
-    expect(getTheme(db)).toBe("tinder-red");
-
-    db.prepare("UPDATE settings SET value = 'broken' WHERE key = 'theme'").run();
-    expect(getTheme(db)).toBe("clean-blue");
-  });
-});

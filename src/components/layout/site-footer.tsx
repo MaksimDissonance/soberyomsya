@@ -20,8 +20,8 @@ export function SiteFooter() {
           <Link href="/activities/new" className="no-underline hover:underline">
             Создать
           </Link>
-          <Link href="/design" className="no-underline hover:underline">
-            Варианты дизайна
+          <Link href="/settings" className="no-underline hover:underline">
+            Оформление
           </Link>
         </nav>
       </div>

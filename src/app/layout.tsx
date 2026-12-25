@@ -1,11 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Onest } from "next/font/google";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import "./globals.css";
-import { getDb } from "@/lib/db";
-import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/constants";
-import { getTheme } from "@/lib/settings";
+import { SITE_DESCRIPTION, SITE_NAME, THEME_COOKIE, resolveTheme } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -26,10 +25,16 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#f7f8fa",
+};
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
   await connection();
-  const db = getDb();
-  const theme = getTheme(db);
+  const cookieStore = await cookies();
+  const theme = resolveTheme(cookieStore.get(THEME_COOKIE)?.value);
   const user = await getCurrentUser();
 
   return (
