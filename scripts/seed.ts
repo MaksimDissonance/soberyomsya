@@ -1,0 +1,477 @@
+import { existsSync } from "node:fs";
+import { loadEnvFile } from "node:process";
+
+if (process.env.NODE_ENV === "production") {
+  console.error("Seed нельзя запускать в production: он пересоздаёт демонстрационные данные.");
+  process.exit(1);
+}
+
+for (const envFile of [".env.local", ".env"]) {
+  if (existsSync(envFile)) {
+    try {
+      loadEnvFile(envFile);
+    } catch {
+      // Некорректный .env не должен ломать seed: используются значения по умолчанию.
+    }
+  }
+}
+
+import { getDb } from "../src/lib/db";
+import { signUp } from "../src/lib/auth/service";
+import { updateProfile } from "../src/lib/users/service";
+import { cancelActivity, createActivity, joinActivity } from "../src/lib/activities/service";
+import { sendMessage } from "../src/lib/chat/service";
+import {
+  DEFAULT_AVATAR_CONFIG,
+  serializeAvatarConfig,
+  type AvatarConfig,
+} from "../src/lib/avatar";
+import {
+  addDaysToDateString,
+  dateStringInTimezone,
+  getAppTimezone,
+  localDateTimeToUtc,
+} from "../src/lib/time";
+import type { ActivityRawInput } from "../src/lib/validation";
+
+const DEMO_PASSWORD = "demo12345";
+const DEMO_ADMIN_PASSWORD = "admin12345";
+const DEMO_DOMAIN = "@demo.soberyomsya.ru";
+
+function dateAfter(now: Date, days: number): string {
+  return addDaysToDateString(dateStringInTimezone(now, getAppTimezone()), days);
+}
+
+function clock(now: Date, days: number, time: string): string {
+  const date = dateAfter(now, days);
+  const utc = localDateTimeToUtc(date, time, getAppTimezone());
+  if (!utc) throw new Error(`Не удалось вычислить дату: ${date} ${time}`);
+  return date;
+}
+
+async function main(): Promise<void> {
+  const db = getDb();
+  const now = new Date();
+  const emails = [
+    `admin${DEMO_DOMAIN}`,
+    `anna${DEMO_DOMAIN}`,
+    `boris${DEMO_DOMAIN}`,
+    `carol${DEMO_DOMAIN}`,
+    `dmitry${DEMO_DOMAIN}`,
+  ];
+
+  const removeDemo = db.prepare(
+    `DELETE FROM users WHERE email IN (${emails.map(() => "?").join(", ")})`,
+  );
+  removeDemo.run(...emails);
+
+  const demoProfiles: Array<{
+    email: string;
+    password: string;
+    name: string;
+    bio: string;
+    avatar: Partial<AvatarConfig>;
+    admin?: boolean;
+  }> = [
+    {
+      email: `admin${DEMO_DOMAIN}`,
+      password: DEMO_ADMIN_PASSWORD,
+      name: "Админ Соберёмся",
+      bio: "Слежу за порядком в афише, разбираю жалобы и помогаю встречам оставаться безопасными.",
+      avatar: {
+        top: "shortFlat",
+        hairColor: "2c1b18",
+        glasses: "wayfarers",
+        clothing: "blazerAndShirt",
+        clothesColor: "262e33",
+        skinColor: "edb98a",
+      },
+      admin: true,
+    },
+    {
+      email: `anna${DEMO_DOMAIN}`,
+      password: DEMO_PASSWORD,
+      name: "Аня Орлова",
+      bio: "Люблю настолки, кофе и знакомиться с новыми людьми. Организую уютные игры для новичков.",
+      avatar: {
+        top: "bob",
+        hairColor: "a55728",
+        clothing: "collarAndSweater",
+        clothesColor: "ffafb9",
+        skinColor: "edb98a",
+      },
+    },
+    {
+      email: `boris${DEMO_DOMAIN}`,
+      password: DEMO_PASSWORD,
+      name: "Борис Ким",
+      bio: "Бегаю по утрам, играю в настолки и иногда хожу на лекции. За спокойный темп и хорошие разговоры.",
+      avatar: {
+        top: "shortWaved",
+        hairColor: "2c1b18",
+        facialHair: "beardMedium",
+        clothing: "hoodie",
+        clothesColor: "25557c",
+        skinColor: "d08b5b",
+      },
+    },
+    {
+      email: `carol${DEMO_DOMAIN}`,
+      password: DEMO_PASSWORD,
+      name: "Каролина Ветрова",
+      bio: "Фотографирую город, рисую скетчи и ищу компанию для прогулок и выставок.",
+      avatar: {
+        top: "longButNotTooLong",
+        hairColor: "d6b370",
+        glasses: "round",
+        clothing: "shirtCrewNeck",
+        clothesColor: "a7ffc4",
+        skinColor: "ffdbb4",
+      },
+    },
+    {
+      email: `dmitry${DEMO_DOMAIN}`,
+      password: DEMO_PASSWORD,
+      name: "Дмитрий Соколов",
+      bio: "Учу английский, хожу на выставки и не против настолок по выходным.",
+      avatar: {
+        top: "theCaesar",
+        hairColor: "724133",
+        facialHair: "moustacheFancy",
+        clothing: "shirtCrewNeck",
+        clothesColor: "65c9ff",
+        skinColor: "edb98a",
+      },
+    },
+  ];
+
+  const users: Record<string, string> = {};
+  const ids: string[] = [];
+  for (const profile of demoProfiles) {
+    const created = await signUp(db, { email: profile.email, password: profile.password }, now);
+    updateProfile(
+      db,
+      created.userId,
+      {
+        displayName: profile.name,
+        bio: profile.bio,
+        avatarConfig: serializeAvatarConfig({ ...DEFAULT_AVATAR_CONFIG, ...profile.avatar }),
+      },
+      now,
+    );
+    if (profile.admin) {
+      db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(created.userId);
+    }
+    users[profile.email.split("@")[0]!] = created.userId;
+    ids.push(created.userId);
+  }
+
+  const anna = users.anna!;
+  const boris = users.boris!;
+  const carol = users.carol!;
+  const dmitry = users.dmitry!;
+
+  function meetup(
+    actorId: string,
+    overrides: Partial<ActivityRawInput> &
+      Pick<ActivityRawInput, "title" | "description" | "place">,
+    days: number,
+    time: string,
+    extra: Partial<ActivityRawInput> = {},
+  ): string {
+    return createActivity(
+      db,
+      actorId,
+      {
+        kind: "meetup",
+        category: "other",
+        date: clock(now, days, time),
+        time,
+        city: "Москва",
+        maxParticipants: "6",
+        sourceUrl: "",
+        ...overrides,
+        ...extra,
+      },
+      now,
+    );
+  }
+
+  function event(
+    actorId: string,
+    overrides: Partial<ActivityRawInput> &
+      Pick<ActivityRawInput, "title" | "description" | "place">,
+    days: number,
+    time: string,
+    extra: Partial<ActivityRawInput> = {},
+  ): string {
+    return createActivity(
+      db,
+      actorId,
+      {
+        kind: "event",
+        category: "culture",
+        date: clock(now, days, time),
+        time,
+        city: "Москва",
+        maxParticipants: "",
+        sourceUrl: "https://example.com/events/demo",
+        ...overrides,
+        ...extra,
+      },
+      now,
+    );
+  }
+
+  // 1. Настолки — заполненная встреча с обсуждением.
+  const boardGames = meetup(
+    anna,
+    {
+      title: "Настолки в «Точке»: вечер для новичков",
+      description:
+        "Играем в лёгкие и весёлые настолки: «Каркассон», «Кодовые имена», «Азул». Опыт не нужен — всё объясним на месте. Заказываем кофе и что-нибудь к столу по желанию.",
+      category: "board_games",
+      place: "Кафе «Точка» на Покровке, ул. Покровка, 12",
+      maxParticipants: "6",
+    },
+    2,
+    "19:00",
+  );
+  joinActivity(db, boris, boardGames, now);
+  joinActivity(db, carol, boardGames, now);
+  sendMessage(
+    db,
+    anna,
+    boardGames,
+    "Привет! Возьму «Каркассон», «Кодовые имена» и что-нибудь простое для старта. Что взять с собой?",
+    now,
+  );
+  sendMessage(
+    db,
+    boris,
+    boardGames,
+    "Отлично! Я принесу «Азул». Буду к 19:00, узнаете по синему худи.",
+    new Date(now.getTime() + 60_000),
+  );
+  sendMessage(
+    db,
+    carol,
+    boardGames,
+    "Я новичок, но очень хочу попробовать :) Можно без опыта?",
+    new Date(now.getTime() + 120_000),
+  );
+  sendMessage(
+    db,
+    anna,
+    boardGames,
+    "Конечно! Всё объясним на месте. Просто приходите с хорошим настроением.",
+    new Date(now.getTime() + 180_000),
+  );
+
+  // 2. Прогулка.
+  const walk = meetup(
+    carol,
+    {
+      title: "Утренняя прогулка по ВДНХ с кофе",
+      description:
+        "Идём неспешно от главной арки до фонтана «Дружба народов», фотографируем павильоны и болтаем. Возьмите термос или кофе с собой и удобную обувь.",
+      category: "walks",
+      place: "ВДНХ, главный вход у арки",
+      maxParticipants: "8",
+    },
+    3,
+    "11:00",
+  );
+  joinActivity(db, anna, walk, now);
+  joinActivity(db, dmitry, walk, now);
+  sendMessage(
+    db,
+    carol,
+    walk,
+    "Если будет дождь — перенесём, но прогноз пока хороший. Я буду с пленочным фотоаппаратом.",
+    now,
+  );
+
+  // 3. Спорт.
+  const run = meetup(
+    boris,
+    {
+      title: "Пробежка в Парке Горького для начинающих",
+      description:
+        "Спокойный темп, 5–6 км с остановками на разминку и воду. Никого не бросаем: бежим по самочувствию группы. После — растяжка и кофе для желающих.",
+      category: "sport",
+      place: "Парк Горького, главный вход со стороны Садового кольца",
+      maxParticipants: "6",
+    },
+    4,
+    "09:00",
+  );
+  joinActivity(db, anna, run, now);
+  sendMessage(
+    db,
+    boris,
+    run,
+    "Разминка у входа в 9:00. Темп разговорный, так что берите тех, кто давно не бегал.",
+    now,
+  );
+
+  // 4. Творчество.
+  const sketches = meetup(
+    carol,
+    {
+      title: "Скетчи в кафе: рисуем людей и кофе",
+      description:
+        "Берём скетчбуки и рисуем всё, что видим вокруг: чашки, круассаны, людей за соседними столами. Уровень любой, главное — процесс. Материалы берите свои.",
+      category: "creativity",
+      place: "Кофейня «Френч Бейкери» на Тверской, ул. Тверская, 12",
+      maxParticipants: "5",
+    },
+    5,
+    "18:30",
+  );
+  joinActivity(db, dmitry, sketches, now);
+  joinActivity(db, anna, sketches, now);
+  sendMessage(
+    db,
+    dmitry,
+    sketches,
+    "Я рисую почти с нуля, но очень хочу попробовать. Возьму простой карандаш и блокнот.",
+    now,
+  );
+  sendMessage(
+    db,
+    carol,
+    sketches,
+    "Идеально! Начнём с быстрых набросков по 2 минуты, это совсем не страшно.",
+    new Date(now.getTime() + 60_000),
+  );
+
+  // 5. Полная встреча: разговорный английский.
+  const english = meetup(
+    dmitry,
+    {
+      title: "Разговорный английский за кофе",
+      description:
+        "Встречаемся, чтобы полчаса говорить только по-английски на тему «Планы на выходные». Уровень — уверенный A2 и выше. Никаких учебников, только живая практика.",
+      category: "learning",
+      place: "Кафе «Дом культуры» на Пятницкой, ул. Пятницкая, 25",
+      maxParticipants: "2",
+    },
+    6,
+    "19:00",
+  );
+  joinActivity(db, anna, english, now);
+  sendMessage(db, dmitry, english, "Speaking only! Тема встречи — планы на выходные.", now);
+
+  // 6. Встреча в музее.
+  const gallery = meetup(
+    anna,
+    {
+      title: "Идём в Третьяковку небольшой компанией",
+      description:
+        "Берём билеты заранее и идём по основной экспозиции в Лаврушинском переулке. Я не искусствовед, просто люблю рассматривать картины и обсуждать их. После — кофе.",
+      category: "culture",
+      place: "Государственная Третьяковская галерея, Лаврушинский пер., 10",
+      maxParticipants: "5",
+    },
+    9,
+    "12:00",
+  );
+  joinActivity(db, carol, gallery, now);
+
+  // 7. Событие: выставка.
+  const avantGarde = event(
+    anna,
+    {
+      title: "Выставка «Русский авангард»: идём вместе",
+      description:
+        "Идём на большую выставку русского авангарда в Новую Третьяковку. Билеты покупаем самостоятельно на сайте музея, встречаемся у входа за 10 минут до открытия.",
+      category: "culture",
+      place: "Новая Третьяковка, ул. Крымский Вал, 10",
+      sourceUrl: "https://example.com/events/russian-avangard",
+    },
+    6,
+    "18:00",
+  );
+  joinActivity(db, boris, avantGarde, now);
+  joinActivity(db, carol, avantGarde, now);
+  joinActivity(db, dmitry, avantGarde, now);
+  sendMessage(
+    db,
+    anna,
+    avantGarde,
+    "Берём билеты заранее на сайте. После выставки можно обсудить увиденное за кофе.",
+    now,
+  );
+  sendMessage(db, boris, avantGarde, "Я с вами! Куплю билет сегодня.", new Date(now.getTime() + 60_000));
+
+  // 8. Событие: лекция.
+  const lecture = event(
+    dmitry,
+    {
+      title: "Лекция «Как читать современное искусство»",
+      description:
+        "Лекция для всех, кто хочет понимать современное искусство, а не проходить мимо. После лекции обсудим услышанное и обменяемся впечатлениями.",
+      category: "learning",
+      place: "Центр современной культуры «Гараж», ул. Крымский Вал, 9",
+      sourceUrl: "https://example.com/events/lecture-contemporary-art",
+    },
+    7,
+    "19:30",
+  );
+  joinActivity(db, carol, lecture, now);
+
+  // 9. Событие в другом городе.
+  event(
+    carol,
+    {
+      title: "Маркет локальной керамики «Руки»",
+      description:
+        "Едем смотреть маркет локальных керамистов: посуда, вазы и небольшие скульптуры. Можно что-то купить себе или в подарок, а потом обсудить увиденное.",
+      category: "creativity",
+      city: "Санкт-Петербург",
+      place: "Пространство «Севкабель Порт», Кожевенная линия, 40",
+      sourceUrl: "https://example.com/events/ceramics-market",
+    },
+    9,
+    "13:00",
+  );
+
+  // 10. Отменённая встреча для архива.
+  const cancelled = meetup(
+    anna,
+    {
+      title: "Киновечер под открытым небом",
+      description:
+        "Хотели устроить просмотр любимого фильма в летнем кинотеатре Музеона, но площадка закрылась на ремонт. Надеемся повторить, когда всё заработает.",
+      category: "culture",
+      place: "Парк «Музеон», летний кинотеатр",
+      maxParticipants: "8",
+    },
+    10,
+    "21:00",
+  );
+  joinActivity(db, boris, cancelled, now);
+  cancelActivity(db, anna, cancelled, now);
+
+  db.prepare(`DELETE FROM sessions WHERE user_id IN (${ids.map(() => "?").join(", ")})`).run(...ids);
+  db.prepare(
+    `DELETE FROM password_reset_tokens WHERE user_id IN (${ids.map(() => "?").join(", ")})`,
+  ).run(...ids);
+
+  console.log("Демо-данные «Соберёмся» готовы.");
+  console.log("Пользователи (пароль для входа):");
+  console.log(`  Админ:    admin${DEMO_DOMAIN} / ${DEMO_ADMIN_PASSWORD}`);
+  console.log(`  Аня:      anna${DEMO_DOMAIN} / ${DEMO_PASSWORD}`);
+  console.log(`  Борис:    boris${DEMO_DOMAIN} / ${DEMO_PASSWORD}`);
+  console.log(`  Каролина: carol${DEMO_DOMAIN} / ${DEMO_PASSWORD}`);
+  console.log(`  Дмитрий:  dmitry${DEMO_DOMAIN} / ${DEMO_PASSWORD}`);
+  console.log("Создано: 5 пользователей, 10 встреч и событий (включая отменённую).");
+  console.log("База данных: " + (process.env.DATABASE_PATH || "./data/app.db"));
+  console.log("Запуск: npm run dev → http://localhost:3000");
+}
+
+main().catch((error) => {
+  console.error("Не удалось подготовить демо-данные:", error);
+  process.exit(1);
+});

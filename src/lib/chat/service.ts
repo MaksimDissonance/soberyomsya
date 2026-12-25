@@ -1,0 +1,205 @@
+import type { Db } from "@/lib/db";
+import { LIMITS } from "@/lib/constants";
+import type { ActivityKind } from "@/lib/constants";
+import type { ChatMessageView } from "@/lib/types";
+import { AppError } from "@/lib/errors";
+import { validationError } from "@/lib/forms";
+import {
+  requireCompleteActor,
+  type ActorRow,
+} from "@/lib/auth/actors";
+import { parseMessageBody } from "@/lib/validation";
+import { formatMessageTime, getAppTimezone } from "@/lib/time";
+import { hasBlockWithAnyParticipant } from "@/lib/social/blocks";
+
+interface ChatActivityRow {
+  id: string;
+  kind: ActivityKind;
+  status: "active" | "cancelled";
+  organizer_id: string;
+  hidden_at: string | null;
+  organizer_banned_at: string | null;
+}
+
+interface MessageRow {
+  id: number;
+  activity_id: string;
+  body: string;
+  created_at: string;
+  author_id: string;
+  author_name: string;
+  author_avatar: string | null;
+}
+
+const BLOCK_FILTER = `
+  NOT EXISTS (
+    SELECT 1 FROM user_blocks b
+    WHERE (b.blocker_id = ? AND b.blocked_id = m.user_id)
+       OR (b.blocker_id = m.user_id AND b.blocked_id = ?)
+  )
+`;
+
+function getChatActivity(db: Db, activityId: string): ChatActivityRow | undefined {
+  return db
+    .prepare(
+      `SELECT a.id, a.kind, a.status, a.organizer_id, a.hidden_at, u.banned_at AS organizer_banned_at
+       FROM activities a
+       JOIN users u ON u.id = a.organizer_id
+       WHERE a.id = ?`,
+    )
+    .get(activityId) as ChatActivityRow | undefined;
+}
+
+function requireParticipantContext(
+  db: Db,
+  actorId: string | null | undefined,
+  activityId: string,
+): { actor: ActorRow; activity: ChatActivityRow } {
+  const actor = requireCompleteActor(db, actorId);
+  const activity = getChatActivity(db, activityId);
+  if (!activity || activity.hidden_at || activity.organizer_banned_at) {
+    throw new AppError("NOT_FOUND", "Встреча или событие не найдены.");
+  }
+  const participant = db
+    .prepare("SELECT 1 AS found FROM participants WHERE activity_id = ? AND user_id = ?")
+    .get(activityId, actor.id);
+  if (!participant) {
+    throw new AppError("FORBIDDEN", "Обсуждение доступно только участникам.");
+  }
+  return { actor, activity };
+}
+
+function toMessageView(row: MessageRow, now: Date): ChatMessageView {
+  return {
+    id: row.id,
+    activityId: row.activity_id,
+    body: row.body,
+    createdAt: row.created_at,
+    timeLabel: formatMessageTime(row.created_at, getAppTimezone(), now),
+    author: {
+      id: row.author_id,
+      displayName: row.author_name,
+      avatarConfig: row.author_avatar || null,
+    },
+  };
+}
+
+function getReadOnlyReason(
+  db: Db,
+  activity: ChatActivityRow,
+  actorId: string,
+): "cancelled" | "blocked" | null {
+  if (activity.status !== "active" || activity.hidden_at || activity.organizer_banned_at) {
+    return "cancelled";
+  }
+  if (hasBlockWithAnyParticipant(db, activity.id, actorId)) return "blocked";
+  return null;
+}
+
+export function listRecentMessages(
+  db: Db,
+  actorId: string | null | undefined,
+  activityId: string,
+  now: Date = new Date(),
+): ChatMessageView[] {
+  const { actor } = requireParticipantContext(db, actorId, activityId);
+  const rows = db
+    .prepare(
+      `SELECT * FROM (
+         SELECT m.id, m.activity_id, m.body, m.created_at,
+                u.id AS author_id, u.display_name AS author_name, u.avatar_config AS author_avatar
+         FROM messages m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.activity_id = ? AND ${BLOCK_FILTER}
+         ORDER BY m.id DESC
+         LIMIT ?
+       ) AS recent
+       ORDER BY id ASC`,
+    )
+    .all(activityId, actor.id, actor.id, LIMITS.chatHistory) as MessageRow[];
+  return rows.map((row) => toMessageView(row, now));
+}
+
+export function listMessagesAfter(
+  db: Db,
+  actorId: string | null | undefined,
+  activityId: string,
+  afterId: number,
+  now: Date = new Date(),
+): { messages: ChatMessageView[]; canPost: boolean; readOnlyReason: "cancelled" | "blocked" | null } {
+  const { actor, activity } = requireParticipantContext(db, actorId, activityId);
+  const safeAfterId = Number.isFinite(afterId) && afterId > 0 ? Math.floor(afterId) : 0;
+  const rows = db
+    .prepare(
+      `SELECT m.id, m.activity_id, m.body, m.created_at,
+              u.id AS author_id, u.display_name AS author_name, u.avatar_config AS author_avatar
+       FROM messages m
+       JOIN users u ON u.id = m.user_id
+       WHERE m.activity_id = ? AND m.id > ? AND ${BLOCK_FILTER}
+       ORDER BY m.id ASC
+       LIMIT ?`,
+    )
+    .all(activityId, safeAfterId, actor.id, actor.id, LIMITS.chatPollLimit) as MessageRow[];
+  const readOnlyReason = getReadOnlyReason(db, activity, actor.id);
+  return {
+    messages: rows.map((row) => toMessageView(row, now)),
+    canPost: readOnlyReason === null,
+    readOnlyReason,
+  };
+}
+
+export function sendMessage(
+  db: Db,
+  actorId: string | null | undefined,
+  activityId: string,
+  rawBody: string,
+  now: Date = new Date(),
+): ChatMessageView {
+  const parsedBody = parseMessageBody(rawBody);
+  if (!parsedBody.ok) {
+    throw validationError({ body: parsedBody.message });
+  }
+  const nowIso = now.toISOString();
+
+  let messageId = 0;
+  let author: ActorRow | null = null;
+
+  const apply = db.transaction(() => {
+    const { actor, activity } = requireParticipantContext(db, actorId, activityId);
+    if (activity.status !== "active") {
+      throw new AppError(
+        "FORBIDDEN",
+        "Обсуждение доступно только для чтения: активность отменена.",
+      );
+    }
+    if (hasBlockWithAnyParticipant(db, activityId, actor.id)) {
+      throw new AppError(
+        "FORBIDDEN",
+        "Нельзя отправить сообщение: у вас есть блокировка с одним из участников.",
+      );
+    }
+    const result = db
+      .prepare(
+        "INSERT INTO messages (activity_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
+      )
+      .run(activityId, actor.id, parsedBody.body, nowIso);
+    messageId = Number(result.lastInsertRowid);
+    author = actor;
+  });
+  apply.immediate();
+
+  const insertedAuthor = author as ActorRow | null;
+  if (!insertedAuthor) throw new AppError("FORBIDDEN", "Не удалось отправить сообщение.");
+  return {
+    id: messageId,
+    activityId,
+    body: parsedBody.body,
+    createdAt: nowIso,
+    timeLabel: formatMessageTime(nowIso, getAppTimezone(), now),
+    author: {
+      id: insertedAuthor.id,
+      displayName: insertedAuthor.display_name,
+      avatarConfig: insertedAuthor.avatar_config || null,
+    },
+  };
+}
