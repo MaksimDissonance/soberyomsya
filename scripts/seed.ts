@@ -33,10 +33,12 @@ import {
   localDateTimeToUtc,
 } from "../src/lib/time";
 import type { ActivityRawInput } from "../src/lib/validation";
-
-const DEMO_PASSWORD = "demo12345";
-const DEMO_ADMIN_PASSWORD = "admin12345";
-const DEMO_DOMAIN = "@demo.soberyomsya.ru";
+import {
+  DEMO_ACCOUNTS,
+  DEMO_PASSWORD,
+  LEGACY_DEMO_EMAILS,
+  getDemoAccount,
+} from "../src/lib/demo";
 
 function dateAfter(now: Date, days: number): string {
   return addDaysToDateString(dateStringInTimezone(now, getAppTimezone()), days);
@@ -52,31 +54,21 @@ function clock(now: Date, days: number, time: string): string {
 async function main(): Promise<void> {
   const db = getDb();
   const now = new Date();
-  const emails = [
-    `admin${DEMO_DOMAIN}`,
-    `anna${DEMO_DOMAIN}`,
-    `boris${DEMO_DOMAIN}`,
-    `carol${DEMO_DOMAIN}`,
-    `dmitry${DEMO_DOMAIN}`,
-  ];
+  const emailsToRemove = [...LEGACY_DEMO_EMAILS, ...DEMO_ACCOUNTS.map((account) => account.email)];
 
   const removeDemo = db.prepare(
-    `DELETE FROM users WHERE email IN (${emails.map(() => "?").join(", ")})`,
+    `DELETE FROM users WHERE email IN (${emailsToRemove.map(() => "?").join(", ")})`,
   );
-  removeDemo.run(...emails);
+  removeDemo.run(...emailsToRemove);
 
   const demoProfiles: Array<{
-    email: string;
-    password: string;
-    name: string;
+    key: string;
     bio: string;
     avatar: Partial<AvatarConfig>;
     admin?: boolean;
   }> = [
     {
-      email: `admin${DEMO_DOMAIN}`,
-      password: DEMO_ADMIN_PASSWORD,
-      name: "Админ Соберёмся",
+      key: "admin",
       bio: "Слежу за порядком в афише, разбираю жалобы и помогаю встречам оставаться безопасными.",
       avatar: {
         top: "shortFlat",
@@ -89,9 +81,7 @@ async function main(): Promise<void> {
       admin: true,
     },
     {
-      email: `anna${DEMO_DOMAIN}`,
-      password: DEMO_PASSWORD,
-      name: "Аня Орлова",
+      key: "anna",
       bio: "Люблю настолки, кофе и знакомиться с новыми людьми. Организую уютные игры для новичков.",
       avatar: {
         top: "bob",
@@ -102,9 +92,7 @@ async function main(): Promise<void> {
       },
     },
     {
-      email: `boris${DEMO_DOMAIN}`,
-      password: DEMO_PASSWORD,
-      name: "Борис Ким",
+      key: "boris",
       bio: "Бегаю по утрам, играю в настолки и иногда хожу на лекции. За спокойный темп и хорошие разговоры.",
       avatar: {
         top: "shortWaved",
@@ -116,9 +104,7 @@ async function main(): Promise<void> {
       },
     },
     {
-      email: `carol${DEMO_DOMAIN}`,
-      password: DEMO_PASSWORD,
-      name: "Каролина Ветрова",
+      key: "carol",
       bio: "Фотографирую город, рисую скетчи и ищу компанию для прогулок и выставок.",
       avatar: {
         top: "longButNotTooLong",
@@ -130,9 +116,7 @@ async function main(): Promise<void> {
       },
     },
     {
-      email: `dmitry${DEMO_DOMAIN}`,
-      password: DEMO_PASSWORD,
-      name: "Дмитрий Соколов",
+      key: "dmitry",
       bio: "Учу английский, хожу на выставки и не против настолок по выходным.",
       avatar: {
         top: "theCaesar",
@@ -148,12 +132,14 @@ async function main(): Promise<void> {
   const users: Record<string, string> = {};
   const ids: string[] = [];
   for (const profile of demoProfiles) {
-    const created = await signUp(db, { email: profile.email, password: profile.password }, now);
+    const account = getDemoAccount(profile.key);
+    if (!account) throw new Error(`Не найден демо-аккаунт с ключом ${profile.key}`);
+    const created = await signUp(db, { email: account.email, password: DEMO_PASSWORD }, now);
     updateProfile(
       db,
       created.userId,
       {
-        displayName: profile.name,
+        displayName: account.personName,
         bio: profile.bio,
         avatarConfig: serializeAvatarConfig({ ...DEFAULT_AVATAR_CONFIG, ...profile.avatar }),
       },
@@ -162,7 +148,7 @@ async function main(): Promise<void> {
     if (profile.admin) {
       db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(created.userId);
     }
-    users[profile.email.split("@")[0]!] = created.userId;
+    users[profile.key] = created.userId;
     ids.push(created.userId);
   }
 
@@ -460,15 +446,14 @@ async function main(): Promise<void> {
   ).run(...ids);
 
   console.log("Демо-данные «Соберёмся» готовы.");
-  console.log("Пользователи (пароль для входа):");
-  console.log(`  Админ:    admin${DEMO_DOMAIN} / ${DEMO_ADMIN_PASSWORD}`);
-  console.log(`  Аня:      anna${DEMO_DOMAIN} / ${DEMO_PASSWORD}`);
-  console.log(`  Борис:    boris${DEMO_DOMAIN} / ${DEMO_PASSWORD}`);
-  console.log(`  Каролина: carol${DEMO_DOMAIN} / ${DEMO_PASSWORD}`);
-  console.log(`  Дмитрий:  dmitry${DEMO_DOMAIN} / ${DEMO_PASSWORD}`);
+  console.log("Демо-аккаунты (пароль у всех один):");
+  for (const account of DEMO_ACCOUNTS) {
+    console.log(`  ${account.label}: ${account.email} / ${DEMO_PASSWORD}`);
+  }
   console.log("Создано: 5 пользователей, 10 встреч и событий (включая отменённую).");
   console.log("База данных: " + (process.env.DATABASE_PATH || "./data/app.db"));
   console.log("Запуск: npm run dev → http://localhost:3000");
+  console.log("В dev-режиме на странице входа также есть кнопки быстрого демо-входа.");
 }
 
 main().catch((error) => {

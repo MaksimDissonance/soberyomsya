@@ -22,6 +22,7 @@ import {
   isSmtpConfigured,
   sendPasswordResetEmail,
 } from "@/lib/mail";
+import { DEMO_PASSWORD, getDemoAccount } from "@/lib/demo";
 
 const RESET_MESSAGE =
   "Если аккаунт с таким email существует, мы отправили письмо со ссылкой для сброса пароля. Ссылка действует 1 час.";
@@ -61,6 +62,26 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
     redirect(next !== "/" ? `/welcome?next=${encodeURIComponent(next)}` : "/welcome");
   }
   redirect(next);
+}
+
+/** Быстрый вход под демо-аккаунтом. Работает только в dev-режиме. */
+export async function demoSignInAction(formData: FormData): Promise<void> {
+  if (process.env.NODE_ENV === "production") redirect("/login");
+  const account = getDemoAccount(formString(formData, "demoKey"));
+  if (!account) redirect("/login?demo=missing");
+
+  let result: Awaited<ReturnType<typeof signIn>>;
+  try {
+    result = await signIn(
+      getDb(),
+      { email: account.email, password: DEMO_PASSWORD },
+      new Date(),
+    );
+  } catch {
+    redirect("/login?demo=missing");
+  }
+  await setSessionCookie(result.token, result.expiresAt);
+  redirect(account.key === "admin" ? "/admin/reports" : "/");
 }
 
 export async function logoutAction(): Promise<void> {
