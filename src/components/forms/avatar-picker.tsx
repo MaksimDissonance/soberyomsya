@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Shuffle, Sparkles } from "lucide-react";
+import { Shuffle } from "lucide-react";
 import {
   AVATAR_CLOTHES_COLOR_LABELS,
   AVATAR_CLOTHING_LABELS,
@@ -74,8 +74,7 @@ export function AvatarPicker({ initialConfig }: { initialConfig: string }) {
               draggable={false}
             />
           </div>
-          <p className="flex items-center gap-1.5 text-center text-xs font-semibold text-muted">
-            <Sparkles size={13} className="text-accent" aria-hidden="true" />
+          <p className="text-center text-xs font-semibold text-muted">
             Так вас увидят в профиле и чате
           </p>
           <button type="button" className="btn btn-outline btn-sm" onClick={randomize}>

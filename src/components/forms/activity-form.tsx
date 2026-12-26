@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, MapPin, Sparkles, Ticket, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, Ticket, Users } from "lucide-react";
 import { createActivityAction } from "@/app/actions/activities";
 import type { FormState } from "@/lib/forms";
 import {
@@ -415,7 +415,6 @@ export function ActivityForm({
           Отмена
         </Link>
         <button type="submit" className="btn btn-primary btn-lg" disabled={pending}>
-          <Sparkles size={18} aria-hidden="true" />
           {pending
             ? kind === "event"
               ? "Добавляем событие…"

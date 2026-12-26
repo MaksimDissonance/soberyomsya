@@ -6,7 +6,6 @@ import {
   Dices,
   MapPin,
   ShieldCheck,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -136,7 +135,6 @@ export default async function BoardGamesLandingPage({
                 <ArrowRight size={18} aria-hidden="true" />
               </a>
               <Link href={createHref} className="btn btn-outline btn-lg">
-                <Sparkles size={17} aria-hidden="true" />
                 Создать свою игру
               </Link>
             </div>
@@ -234,7 +232,6 @@ export default async function BoardGamesLandingPage({
             </p>
           </div>
           <Link href={createHref} className="btn btn-primary">
-            <Sparkles size={17} aria-hidden="true" />
             Создать встречу
           </Link>
         </div>
@@ -310,7 +307,6 @@ export default async function BoardGamesLandingPage({
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Link href={createHref} className="btn btn-primary">
-                <Sparkles size={17} aria-hidden="true" />
                 Создать встречу
               </Link>
               <Link href={withUtm("/legal/rules", utm)} className="btn btn-outline">

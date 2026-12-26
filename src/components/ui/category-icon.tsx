@@ -5,8 +5,8 @@ import {
   Footprints,
   GraduationCap,
   Landmark,
+  Layers,
   Palette,
-  Sparkles,
 } from "lucide-react";
 import type { Category } from "@/lib/constants";
 
@@ -17,7 +17,7 @@ const ICONS: Record<Category, typeof Dices> = {
   culture: Landmark,
   creativity: Palette,
   learning: GraduationCap,
-  other: Sparkles,
+  other: Layers,
 };
 
 export function CategoryIcon({

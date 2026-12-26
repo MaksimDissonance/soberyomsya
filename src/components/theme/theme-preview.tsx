@@ -1,4 +1,3 @@
-import { Sparkles } from "lucide-react";
 import type { ThemeId } from "@/lib/constants";
 import type { ActivityCardData, PublicUser } from "@/lib/types";
 import { DEFAULT_AVATAR_CONFIG, serializeAvatarConfig, type AvatarConfig } from "@/lib/avatar";
@@ -56,10 +55,7 @@ export function ThemePreview({ themeId }: { themeId: ThemeId }) {
 
       <div className="mt-4 grid gap-4 sm:grid-cols-[1.04fr_0.96fr] sm:items-center">
         <div>
-          <span className="chip chip-accent">
-            <Sparkles size={13} aria-hidden="true" />
-            Живые планы
-          </span>
+          <span className="chip chip-accent">Живые планы</span>
           <h3 className="mt-3 text-[2rem] leading-[1.02] font-extrabold">
             Чем <span style={{ color: "var(--accent)" }}>займёмся?</span>
           </h3>
