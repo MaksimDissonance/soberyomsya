@@ -50,10 +50,15 @@ export default async function HomePage({
               за пару минут.
             </p>
           </div>
-          <Link href="/activities/new" className="btn btn-dark hidden sm:inline-flex">
-            <Plus size={17} aria-hidden="true" />
-            Создать своё
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/board-games" className="btn btn-outline hidden sm:inline-flex">
+              Настолки в Москве
+            </Link>
+            <Link href="/activities/new" className="btn btn-dark hidden sm:inline-flex">
+              <Plus size={17} aria-hidden="true" />
+              Создать своё
+            </Link>
+          </div>
         </div>
 
         <CatalogFilters

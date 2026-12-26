@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Lightbulb, ShieldCheck } from "lucide-react";
 import { requireCompleteUserPage } from "@/lib/auth/current-user";
 import { getDb } from "@/lib/db";
-import { DEFAULT_CITY } from "@/lib/constants";
+import { DEFAULT_CITY, isCategory } from "@/lib/constants";
 import { addDaysToDateString, dateStringInTimezone, getAppTimezone } from "@/lib/time";
 import { firstParam } from "@/lib/utils";
 import { ActivityForm } from "@/components/forms/activity-form";
@@ -18,6 +18,8 @@ export default async function NewActivityPage({
   await requireCompleteUserPage("/activities/new");
   const params = await searchParams;
   const initialKind = firstParam(params.kind) === "event" ? "event" : "meetup";
+  const categoryParam = firstParam(params.category);
+  const initialCategory = isCategory(categoryParam) ? categoryParam : undefined;
   const timeZone = getAppTimezone();
   const now = new Date();
   const today = dateStringInTimezone(now, timeZone);
@@ -56,6 +58,7 @@ export default async function NewActivityPage({
             minDate={today}
             timeZone={timeZone}
             initialKind={initialKind}
+            initialCategory={initialCategory}
           />
         </div>
 

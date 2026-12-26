@@ -17,6 +17,9 @@ export function SiteFooter() {
           <Link href="/#meetings" className="no-underline hover:underline">
             Афиша
           </Link>
+          <Link href="/board-games" className="no-underline hover:underline">
+            Настолки в Москве
+          </Link>
           <Link href="/activities/new" className="no-underline hover:underline">
             Создать
           </Link>

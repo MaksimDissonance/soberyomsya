@@ -1,7 +1,9 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
+import { YM_GOALS } from "@/lib/analytics";
 import {
   destroySessionByToken,
   requestPasswordReset,
@@ -56,7 +58,12 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
     return errorToFormState(error, values);
   }
   await setSessionCookie(session.token, session.expiresAt);
-  redirect(next !== "/" ? `/welcome?next=${encodeURIComponent(next)}` : "/welcome");
+  const tracking = `ym_goal=${YM_GOALS.registration}&ym_gid=${randomUUID()}`;
+  redirect(
+    next !== "/"
+      ? `/welcome?next=${encodeURIComponent(next)}&${tracking}`
+      : `/welcome?${tracking}`,
+  );
 }
 
 export async function signInAction(_prev: FormState, formData: FormData): Promise<FormState> {

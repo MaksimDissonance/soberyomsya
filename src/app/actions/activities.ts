@@ -1,8 +1,10 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
+import { YM_GOALS } from "@/lib/analytics";
 import {
   cancelActivity,
   createActivity,
@@ -63,7 +65,9 @@ export async function createActivityAction(
   }
 
   revalidatePath("/");
-  redirect(`/activities/${activityId}?notice=created`);
+  redirect(
+    `/activities/${activityId}?notice=created&ym_goal=${YM_GOALS.createActivity}&ym_gid=${randomUUID()}`,
+  );
 }
 
 export async function joinActivityAction(
@@ -81,7 +85,9 @@ export async function joinActivityAction(
   }
 
   revalidatePath("/");
-  redirect(`/activities/${encodeURIComponent(activityId)}?notice=joined`);
+  redirect(
+    `/activities/${encodeURIComponent(activityId)}?notice=joined&ym_goal=${YM_GOALS.joinActivity}&ym_gid=${randomUUID()}`,
+  );
 }
 
 export async function leaveActivityAction(

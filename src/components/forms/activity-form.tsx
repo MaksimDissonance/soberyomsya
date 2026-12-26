@@ -11,6 +11,7 @@ import {
   DEFAULT_CITY,
   LIMITS,
   type ActivityKind,
+  type Category,
 } from "@/lib/constants";
 import { MIN_PARTICIPANTS_DEFAULT } from "@/lib/activities/availability";
 import { cn } from "@/lib/utils";
@@ -35,12 +36,14 @@ export function ActivityForm({
   minDate,
   timeZone,
   initialKind = "meetup",
+  initialCategory,
 }: {
   cities: string[];
   defaultDate: string;
   minDate: string;
   timeZone: string;
   initialKind?: ActivityKind;
+  initialCategory?: Category;
 }) {
   const [state, action, pending] = useActionState(createActivityAction, null);
   const [kind, setKind] = useState<ActivityKind>(
@@ -177,7 +180,7 @@ export function ActivityForm({
             name="category"
             className="select"
             required
-            defaultValue={values?.category ?? "board_games"}
+            defaultValue={values?.category ?? initialCategory ?? "board_games"}
             aria-invalid={Boolean(getError(state, "category"))}
             aria-describedby={getError(state, "category") ? "activity-category-error" : undefined}
           >
