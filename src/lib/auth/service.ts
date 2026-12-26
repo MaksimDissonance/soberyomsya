@@ -15,6 +15,7 @@ import { hashPassword, verifyPassword } from "./password";
 import { generateToken, hashToken } from "./tokens";
 import { isAdminEmail } from "./admin-emails";
 import { getActorById, toCurrentUser, type ActorRow } from "./actors";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -49,6 +50,10 @@ export async function signUp(
   if (!parsed.success) throw validationError(zodFieldErrors(parsed.error));
 
   const { email, password } = parsed.data;
+  const signUpLimit = checkRateLimit(`signup:${email}`, 10, 60 * 60_000, now.getTime());
+  if (!signUpLimit.allowed) {
+    throw new AppError("RATE_LIMITED", "Слишком много попыток регистрации. Попробуйте позже.");
+  }
   const existing = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
   if (existing) {
     const message = "Этот email уже зарегистрирован";
@@ -82,6 +87,14 @@ export async function signIn(
 ): Promise<{ token: string; expiresAt: string; user: CurrentUser }> {
   const parsed = signInSchema.safeParse(raw);
   if (!parsed.success) throw validationError(zodFieldErrors(parsed.error));
+
+  const signInLimit = checkRateLimit(`signin:${parsed.data.email}`, 10, 10 * 60_000, now.getTime());
+  if (!signInLimit.allowed) {
+    throw new AppError(
+      "RATE_LIMITED",
+      `Слишком много попыток входа. Попробуйте снова через ${Math.ceil(signInLimit.retryAfterSeconds / 60)} мин.`,
+    );
+  }
 
   const actor = db.prepare("SELECT * FROM users WHERE email = ?").get(parsed.data.email) as
     | ActorRow
@@ -142,6 +155,19 @@ export function requestPasswordReset(
 ): { token: string | null; user: CurrentUser | null } {
   const parsed = forgotPasswordSchema.safeParse({ email: rawEmail });
   if (!parsed.success) throw validationError(zodFieldErrors(parsed.error));
+
+  const resetLimit = checkRateLimit(
+    `forgot-password:${parsed.data.email}`,
+    3,
+    15 * 60_000,
+    now.getTime(),
+  );
+  if (!resetLimit.allowed) {
+    throw new AppError(
+      "RATE_LIMITED",
+      "Слишком много запросов на сброс пароля. Попробуйте позже.",
+    );
+  }
 
   const actor = db.prepare("SELECT * FROM users WHERE email = ?").get(parsed.data.email) as
     | ActorRow

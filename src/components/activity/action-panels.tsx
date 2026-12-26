@@ -3,7 +3,8 @@ import Link from "next/link";
 import { CalendarCheck2, LockKeyhole, Ticket, Users } from "lucide-react";
 import type { ActivityDetails, CurrentUser } from "@/lib/types";
 import { ACTIVITY_KIND_META } from "@/lib/constants";
-import { goingLabel, seatsLeftLabel } from "@/lib/utils";
+import { availabilityBadgeTone, getAvailabilityLabel } from "@/lib/activities/availability";
+import { goingLabel, pluralRu, seatsLeftLabel } from "@/lib/utils";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import {
   JoinActivityButton,
@@ -48,6 +49,11 @@ export function ActivityActionCard({
   const otherParticipants = details.participants.filter((participant) => !participant.isOrganizer);
   const isComplete = Boolean(user && user.displayName.trim());
   const seatsLeft = max !== null ? Math.max(0, max - details.participantsCount) : null;
+  const availabilityLabel = getAvailabilityLabel(details.kind, details.availability);
+  const recruitingLeft =
+    details.availability === "recruiting" && details.minParticipants !== null
+      ? Math.max(0, details.minParticipants - details.participantsCount)
+      : 0;
 
   let actions: ReactNode;
   if (details.isCancelled) {
@@ -137,7 +143,12 @@ export function ActivityActionCard({
     <div className="card p-5 sm:p-6">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted">{meta.label}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted">{meta.label}</p>
+            <span className={`badge badge-${availabilityBadgeTone(details.availability)}`}>
+              {availabilityLabel}
+            </span>
+          </div>
           <p className="mt-1 text-xl font-extrabold leading-tight text-ink">
             {max !== null ? `${details.participantsCount} из ${max} идут` : goingLabel(details.participantsCount)}
           </p>
@@ -146,6 +157,11 @@ export function ActivityActionCard({
               {details.participantsCount >= max
                 ? "Свободных мест не осталось"
                 : seatsLeftLabel(seatsLeft ?? 0)}
+            </p>
+          )}
+          {recruitingLeft > 0 && (
+            <p className="mt-1 text-xs font-semibold" style={{ color: "var(--warning-ink)" }}>
+              До минимума не хватает {recruitingLeft} — встреча пока набирается.
             </p>
           )}
         </div>
@@ -179,7 +195,9 @@ export function ActivityActionCard({
         )}
         <span>
           {max !== null
-            ? "Организатор входит в число участников. Встречайтесь только в общественных местах."
+            ? `Организатор входит в число участников. Встреча состоится, если наберётся минимум ${
+                details.minParticipants ?? 2
+              } ${pluralRu(details.minParticipants ?? 2, "человек", "человека", "человек")}.`
             : "Автор события входит в число идущих. Встречайтесь только в общественных местах."}
         </span>
       </p>

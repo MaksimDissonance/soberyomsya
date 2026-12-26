@@ -157,6 +157,12 @@ async function main(): Promise<void> {
   const carol = users.carol!;
   const dmitry = users.dmitry!;
 
+  // Анна — проверенный организатор в демо-данных, чтобы показать бейдж и статистику.
+  db.prepare("UPDATE users SET verified_organizer_at = ? WHERE id = ?").run(
+    now.toISOString(),
+    anna,
+  );
+
   function meetup(
     actorId: string,
     overrides: Partial<ActivityRawInput> &
@@ -217,8 +223,10 @@ async function main(): Promise<void> {
       description:
         "Играем в лёгкие и весёлые настолки: «Каркассон», «Кодовые имена», «Азул». Опыт не нужен — всё объясним на месте. Заказываем кофе и что-нибудь к столу по желанию.",
       category: "board_games",
+      district: "Басманный",
       place: "Кафе «Точка» на Покровке, ул. Покровка, 12",
       maxParticipants: "6",
+      minParticipants: "3",
     },
     2,
     "19:00",
@@ -262,6 +270,7 @@ async function main(): Promise<void> {
       description:
         "Идём неспешно от главной арки до фонтана «Дружба народов», фотографируем павильоны и болтаем. Возьмите термос или кофе с собой и удобную обувь.",
       category: "walks",
+      district: "ВДНХ",
       place: "ВДНХ, главный вход у арки",
       maxParticipants: "8",
     },
@@ -286,6 +295,7 @@ async function main(): Promise<void> {
       description:
         "Спокойный темп, 5–6 км с остановками на разминку и воду. Никого не бросаем: бежим по самочувствию группы. После — растяжка и кофе для желающих.",
       category: "sport",
+      district: "Якиманка",
       place: "Парк Горького, главный вход со стороны Садового кольца",
       maxParticipants: "6",
     },
@@ -309,6 +319,7 @@ async function main(): Promise<void> {
       description:
         "Берём скетчбуки и рисуем всё, что видим вокруг: чашки, круассаны, людей за соседними столами. Уровень любой, главное — процесс. Материалы берите свои.",
       category: "creativity",
+      district: "Тверской",
       place: "Кофейня «Френч Бейкери» на Тверской, ул. Тверская, 12",
       maxParticipants: "5",
     },
@@ -340,6 +351,7 @@ async function main(): Promise<void> {
       description:
         "Встречаемся, чтобы полчаса говорить только по-английски на тему «Планы на выходные». Уровень — уверенный A2 и выше. Никаких учебников, только живая практика.",
       category: "learning",
+      district: "Замоскворечье",
       place: "Кафе «Дом культуры» на Пятницкой, ул. Пятницкая, 25",
       maxParticipants: "2",
     },
@@ -357,6 +369,7 @@ async function main(): Promise<void> {
       description:
         "Берём билеты заранее и идём по основной экспозиции в Лаврушинском переулке. Я не искусствовед, просто люблю рассматривать картины и обсуждать их. После — кофе.",
       category: "culture",
+      district: "Замоскворечье",
       place: "Государственная Третьяковская галерея, Лаврушинский пер., 10",
       maxParticipants: "5",
     },
@@ -373,6 +386,7 @@ async function main(): Promise<void> {
       description:
         "Идём на большую выставку русского авангарда в Новую Третьяковку. Билеты покупаем самостоятельно на сайте музея, встречаемся у входа за 10 минут до открытия.",
       category: "culture",
+      district: "Якиманка",
       place: "Новая Третьяковка, ул. Крымский Вал, 10",
       sourceUrl: "https://example.com/events/russian-avangard",
     },
@@ -399,6 +413,7 @@ async function main(): Promise<void> {
       description:
         "Лекция для всех, кто хочет понимать современное искусство, а не проходить мимо. После лекции обсудим услышанное и обменяемся впечатлениями.",
       category: "learning",
+      district: "Якиманка",
       place: "Центр современной культуры «Гараж», ул. Крымский Вал, 9",
       sourceUrl: "https://example.com/events/lecture-contemporary-art",
     },
@@ -416,6 +431,7 @@ async function main(): Promise<void> {
         "Едем смотреть маркет локальных керамистов: посуда, вазы и небольшие скульптуры. Можно что-то купить себе или в подарок, а потом обсудить увиденное.",
       category: "creativity",
       city: "Санкт-Петербург",
+      district: "Василеостровский",
       place: "Пространство «Севкабель Порт», Кожевенная линия, 40",
       sourceUrl: "https://example.com/events/ceramics-market",
     },
@@ -431,6 +447,7 @@ async function main(): Promise<void> {
       description:
         "Хотели устроить просмотр любимого фильма в летнем кинотеатре Музеона, но площадка закрылась на ремонт. Надеемся повторить, когда всё заработает.",
       category: "culture",
+      district: "Якиманка",
       place: "Парк «Музеон», летний кинотеатр",
       maxParticipants: "8",
     },

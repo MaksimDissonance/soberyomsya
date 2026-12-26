@@ -23,10 +23,19 @@ export function SiteFooter() {
           <Link href="/settings" className="no-underline hover:underline">
             Оформление
           </Link>
+          <Link href="/legal/terms" className="no-underline hover:underline">
+            Соглашение
+          </Link>
+          <Link href="/legal/privacy" className="no-underline hover:underline">
+            Конфиденциальность
+          </Link>
+          <Link href="/legal/rules" className="no-underline hover:underline">
+            Правила встреч
+          </Link>
         </nav>
       </div>
       <div className="container-page flex flex-col gap-1 border-t border-border py-4 text-xs text-muted sm:flex-row sm:justify-between">
-        <span>© 2026 {SITE_NAME}. Для встреч в общественных местах.</span>
+        <span>© 2026 {SITE_NAME}. Для встреч в общественных местах. 14+</span>
         <span>Берегите себя и договаривайтесь заранее.</span>
       </div>
     </footer>

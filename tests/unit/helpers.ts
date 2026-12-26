@@ -5,6 +5,7 @@ import { signUp } from "@/lib/auth/service";
 import { updateProfile } from "@/lib/users/service";
 import { DEFAULT_AVATAR_CONFIG, serializeAvatarConfig } from "@/lib/avatar";
 import type { ActivityRawInput } from "@/lib/validation";
+import { resetRateLimits } from "@/lib/rate-limit";
 
 process.env.APP_TIMEZONE = "Europe/Moscow";
 
@@ -16,6 +17,7 @@ export const AFTER_START = new Date("2026-12-27T16:00:01.000Z");
 let userSequence = 0;
 
 export function makeDb(): Db {
+  resetRateLimits();
   return createDb(":memory:");
 }
 

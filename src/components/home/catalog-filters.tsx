@@ -19,16 +19,24 @@ const TYPE_OPTIONS: Array<{ value: ActivityFilters["type"]; label: string }> = [
   { value: "event", label: ACTIVITY_KIND_META.event.plural },
 ];
 
+const WHEN_OPTIONS: Array<{ value: "today" | "weekend"; label: string }> = [
+  { value: "today", label: "Сегодня" },
+  { value: "weekend", label: "Выходные" },
+];
+
 export function CatalogFilters({
   filters,
   cities,
+  districts,
 }: {
   filters: ActivityFilters;
   cities: string[];
+  districts: string[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [city, setCity] = useState(filters.city ?? "");
+  const [district, setDistrict] = useState(filters.district ?? "");
   const [date, setDate] = useState(filters.date ?? "");
 
   const navigate = (overrides: Partial<ActivityFilters>) => {
@@ -40,6 +48,17 @@ export function CatalogFilters({
 
   const cityOptions = [...cities];
   if (city && !cityOptions.includes(city)) cityOptions.unshift(city);
+  const districtOptions = [...districts];
+  if (district && !districtOptions.includes(district)) districtOptions.unshift(district);
+
+  const applyDate = (value: string) => {
+    setDate(value);
+    navigate(
+      value
+        ? { date: value, when: null }
+        : { date: null, when: filters.date ? null : filters.when },
+    );
+  };
 
   return (
     <div className="card p-4 sm:p-5" aria-busy={pending}>
@@ -71,7 +90,37 @@ export function CatalogFilters({
         )}
       </div>
 
-      <div className="chip-scroll mt-4" role="group" aria-label="Категории">
+      <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Когда">
+        <span className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Когда</span>
+        {WHEN_OPTIONS.map((option) => {
+          const active = filters.when === option.value && !filters.date;
+          return (
+            <Link
+              key={option.value}
+              href={buildCatalogHref(filters, {
+                date: null,
+                when: active ? null : option.value,
+              })}
+              scroll={false}
+              className="chip no-underline"
+              style={active ? { background: "var(--ink)", color: "var(--bg)" } : undefined}
+              aria-current={active ? "true" : undefined}
+            >
+              <CalendarDays
+                size={14}
+                aria-hidden="true"
+                style={{ color: active ? "var(--bg)" : "var(--accent)" }}
+              />
+              {option.label}
+            </Link>
+          );
+        })}
+        {filters.date && (
+          <span className="chip chip-accent">Дата выбрана ниже</span>
+        )}
+      </div>
+
+      <div className="chip-scroll mt-3" role="group" aria-label="Категории">
         <Link
           href={buildCatalogHref(filters, { category: null })}
           scroll={false}
@@ -110,15 +159,21 @@ export function CatalogFilters({
       <form
         method="get"
         action="/#meetings"
-        className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+        className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end"
         style={{ borderColor: "var(--border)" }}
         onSubmit={(event) => {
           event.preventDefault();
-          navigate({ city: city || null, date: date || null });
+          navigate({
+            city: city || null,
+            district: district || null,
+            date: date || null,
+            when: date ? null : filters.when,
+          });
         }}
       >
         {filters.type !== "all" && <input type="hidden" name="type" value={filters.type} />}
         {filters.category && <input type="hidden" name="category" value={filters.category} />}
+        {filters.when && !date && <input type="hidden" name="when" value={filters.when} />}
 
         <div>
           <label htmlFor="filter-city" className="label text-xs">
@@ -133,11 +188,37 @@ export function CatalogFilters({
             onChange={(event) => {
               const value = event.target.value;
               setCity(value);
-              navigate({ city: value || null });
+              setDistrict("");
+              navigate({ city: value || null, district: null });
             }}
           >
             <option value="">Все города</option>
             {cityOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="filter-district" className="label text-xs">
+            <MapPin size={13} className="mr-1 inline text-accent" aria-hidden="true" />
+            Район или метро
+          </label>
+          <select
+            id="filter-district"
+            name="district"
+            className="select"
+            value={district}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDistrict(value);
+              navigate({ district: value || null });
+            }}
+          >
+            <option value="">Все районы</option>
+            {districtOptions.map((item) => (
               <option key={item} value={item}>
                 {item}
               </option>
@@ -156,11 +237,7 @@ export function CatalogFilters({
             name="date"
             className="input"
             value={date}
-            onChange={(event) => {
-              const value = event.target.value;
-              setDate(value);
-              navigate({ date: value || null });
-            }}
+            onChange={(event) => applyDate(event.target.value)}
           />
         </div>
 

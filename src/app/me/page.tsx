@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Palette, Plus, ShieldOff } from "lucide-react";
+import { BadgeCheck, Bell, CalendarDays, Palette, Plus, ShieldOff, Trash2 } from "lucide-react";
 import { requireCompleteUserPage } from "@/lib/auth/current-user";
 import { getDb } from "@/lib/db";
-import { listMyActivities } from "@/lib/activities/service";
+import { getOrganizerStats, listMyActivities } from "@/lib/activities/service";
 import { listBlockedUsers } from "@/lib/social/blocks";
 import { ME_NOTICES } from "@/lib/constants";
 import { firstParam } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { ActivityCard } from "@/components/activity/activity-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NoticeBanner } from "@/components/ui/notice-banner";
 import { UnblockUserButton } from "@/components/forms/block-buttons";
+import { DeleteAccountForm } from "@/components/forms/delete-account-form";
 
 export const metadata: Metadata = { title: "Мои встречи" };
 
@@ -24,7 +25,9 @@ export default async function MePage({
   const params = await searchParams;
   const user = await requireCompleteUserPage("/me");
   const db = getDb();
-  const data = listMyActivities(db, user.id, new Date());
+  const now = new Date();
+  const data = listMyActivities(db, user.id, now);
+  const stats = getOrganizerStats(db, user.id, now);
   const blocked = listBlockedUsers(db, user.id);
   const noticeCode = firstParam(params.notice);
   const notice = noticeCode ? ME_NOTICES[noticeCode] : undefined;
@@ -54,7 +57,25 @@ export default async function MePage({
                     {user.displayName}
                   </h1>
                   {user.role === "admin" && <span className="badge badge-accent">Администратор</span>}
+                  {stats.verified && (
+                    <span className="badge badge-success">
+                      <BadgeCheck size={13} aria-hidden="true" />
+                      Проверенный организатор
+                    </span>
+                  )}
                 </div>
+                {(stats.hostedCount > 0 || stats.markedCount > 0) && (
+                  <div className="mt-2.5 flex flex-wrap gap-2 text-xs">
+                    {stats.hostedCount > 0 && (
+                      <span className="chip">Проведено встреч и событий: {stats.hostedCount}</span>
+                    )}
+                    {stats.markedCount > 0 && (
+                      <span className="chip">
+                        Явка: {stats.showRate}% ({stats.attendedCount} из {stats.markedCount})
+                      </span>
+                    )}
+                  </div>
+                )}
                 <p className="mt-2 max-w-xl whitespace-pre-line text-sm leading-relaxed text-muted">
                   {user.bio ||
                     "Пока без рассказа о себе. Добавьте пару слов — людям проще решиться на встречу с вами."}
@@ -67,6 +88,10 @@ export default async function MePage({
             <div className="flex flex-wrap gap-2">
               <Link href="/me/edit" className="btn btn-dark btn-sm">
                 Редактировать профиль
+              </Link>
+              <Link href="/notifications" className="btn btn-outline btn-sm">
+                <Bell size={15} aria-hidden="true" />
+                Уведомления
               </Link>
               <Link href="/settings" className="btn btn-outline btn-sm">
                 <Palette size={15} aria-hidden="true" />
@@ -173,6 +198,20 @@ export default async function MePage({
           </div>
         </section>
       )}
+
+      <section className="card mt-10 p-5 sm:p-6">
+        <h2 className="flex items-center gap-2 text-xl font-extrabold text-ink">
+          <Trash2 size={20} className="text-danger" aria-hidden="true" />
+          Удаление аккаунта
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+          Вы можете в любой момент удалить аккаунт и все связанные данные: профиль, созданные
+          встречи и события, сообщения в чатах, жалобы и блокировки. Это действие нельзя отменить.
+        </p>
+        <div className="mt-4 max-w-xl">
+          <DeleteAccountForm />
+        </div>
+      </section>
     </div>
   );
 }

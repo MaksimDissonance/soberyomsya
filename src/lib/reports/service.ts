@@ -3,7 +3,18 @@ import type { Db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { validationError } from "@/lib/forms";
 import { getActorById, requireCompleteActor } from "@/lib/auth/actors";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { parseReportInput, type ReportRawInput } from "@/lib/validation";
+
+function ensureReportRateLimit(actorId: string, now: Date): void {
+  const limit = checkRateLimit(`report:${actorId}`, 20, 60 * 60_000, now.getTime());
+  if (!limit.allowed) {
+    throw new AppError(
+      "RATE_LIMITED",
+      "Слишком много жалоб за короткое время. Попробуйте позже.",
+    );
+  }
+}
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -24,6 +35,7 @@ export function reportActivity(
   const actor = requireCompleteActor(db, actorId);
   const parsed = parseReportInput(raw);
   if (!parsed.ok) throw validationError(parsed.errors);
+  ensureReportRateLimit(actor.id, now);
 
   const activity = db
     .prepare(
@@ -82,6 +94,7 @@ export function reportUser(
   const actor = requireCompleteActor(db, actorId);
   const parsed = parseReportInput(raw);
   if (!parsed.ok) throw validationError(parsed.errors);
+  ensureReportRateLimit(actor.id, now);
 
   const target = getActorById(db, targetUserId);
   if (!target || target.banned_at) throw new AppError("NOT_FOUND", "Пользователь не найден.");

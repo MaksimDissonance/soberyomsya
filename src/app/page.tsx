@@ -57,9 +57,10 @@ export default async function HomePage({
         </div>
 
         <CatalogFilters
-          key={`${filters.type}:${filters.category ?? ""}:${filters.city ?? ""}:${filters.date ?? ""}`}
+          key={`${filters.type}:${filters.category ?? ""}:${filters.city ?? ""}:${filters.district ?? ""}:${filters.date ?? ""}:${filters.when ?? ""}`}
           filters={filters}
           cities={catalog.cities}
+          districts={catalog.districts}
         />
 
         <div className="mt-6">

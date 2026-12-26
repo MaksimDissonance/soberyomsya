@@ -6,6 +6,7 @@ import {
   cancelActivityAction,
   joinActivityAction,
   leaveActivityAction,
+  markAttendanceAction,
   transferOrganizerAction,
 } from "@/app/actions/activities";
 import { ACTIVITY_KIND_META, type ActivityKind } from "@/lib/constants";
@@ -106,6 +107,63 @@ export function LeaveActivityButton({
         Остаться
       </button>
       <InlineError state={state} />
+    </form>
+  );
+}
+
+export function AttendanceForm({
+  activityId,
+  participants,
+}: {
+  activityId: string;
+  participants: ActivityParticipant[];
+}) {
+  const [state, action, pending] = useActionState(markAttendanceAction, null);
+
+  if (participants.length === 0) {
+    return (
+      <p className="text-sm leading-relaxed text-muted">
+        Других участников не было — отмечать явку некого.
+      </p>
+    );
+  }
+
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="activityId" value={activityId} />
+      <p className="text-sm leading-relaxed text-muted">
+        Отметьте, кто пришёл на встречу. Это поможет показать честную статистику в профиле
+        организатора. Отметки можно обновить позже.
+      </p>
+      <ul className="space-y-2">
+        {participants.map((participant) => (
+          <li key={participant.id}>
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-control)] border p-2.5 text-sm font-semibold text-ink" style={{ borderColor: "var(--border)" }}>
+              <input
+                type="checkbox"
+                name="attendedUserIds"
+                value={participant.id}
+                defaultChecked={participant.attended !== false}
+                className="h-4 w-4 shrink-0"
+                style={{ accentColor: "var(--accent)" }}
+              />
+              <span>{participant.displayName}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <button type="submit" className="btn btn-primary btn-block" disabled={pending}>
+        {pending ? "Сохраняем отметки…" : "Сохранить отметки"}
+      </button>
+      {state?.message && (
+        <p
+          className={state.ok ? "text-sm font-semibold" : "field-error"}
+          role={state.ok ? "status" : "alert"}
+          style={state.ok ? { color: "var(--success-ink)" } : undefined}
+        >
+          {state.message}
+        </p>
+      )}
     </form>
   );
 }

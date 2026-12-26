@@ -8,6 +8,7 @@ import {
   createActivity,
   joinActivity,
   leaveActivity,
+  markAttendance,
   transferOrganizerAndLeave,
 } from "@/lib/activities/service";
 import { requireCompleteActionUser } from "@/lib/auth/action-guards";
@@ -21,8 +22,10 @@ const ACTIVITY_FORM_KEYS = [
   "date",
   "time",
   "city",
+  "district",
   "place",
   "maxParticipants",
+  "minParticipants",
   "sourceUrl",
 ] as const;
 
@@ -47,8 +50,10 @@ export async function createActivityAction(
         date: values.date ?? "",
         time: values.time ?? "",
         city: values.city ?? "",
+        district: values.district ?? "",
         place: values.place ?? "",
         maxParticipants: values.maxParticipants ?? "",
+        minParticipants: values.minParticipants ?? "",
         sourceUrl: values.sourceUrl ?? "",
       },
       new Date(),
@@ -113,6 +118,34 @@ export async function cancelActivityAction(
 
   revalidatePath("/");
   redirect(`/activities/${encodeURIComponent(activityId)}?notice=cancelled`);
+}
+
+export async function markAttendanceAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  void _prev;
+  const activityId = formString(formData, "activityId");
+  const attendedUserIds = formData
+    .getAll("attendedUserIds")
+    .filter((value): value is string => typeof value === "string");
+  const user = await requireCompleteActionUser(`/activities/${activityId}`);
+
+  let result: { total: number; attended: number };
+  try {
+    result = markAttendance(getDb(), user.id, activityId, attendedUserIds, new Date());
+  } catch (error) {
+    return errorToFormState(error);
+  }
+
+  revalidatePath(`/activities/${activityId}`);
+  return {
+    ok: true,
+    message:
+      result.total === 0
+        ? "Других участников не было — отмечать некого."
+        : `Отметки сохранены: пришло ${result.attended} из ${result.total}. Спасибо!`,
+  };
 }
 
 export async function transferOrganizerAction(

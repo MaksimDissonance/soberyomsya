@@ -246,7 +246,13 @@ describe("афиша и фильтры", () => {
     expect(
       listCatalog(
         db,
-        { type: "meetup", category: "board_games", city: "Москва", date: "2026-12-27" },
+        {
+          ...EMPTY_ACTIVITY_FILTERS,
+          type: "meetup",
+          category: "board_games",
+          city: "Москва",
+          date: "2026-12-27",
+        },
         null,
         NOW,
       ).activities.map((item) => item.id),

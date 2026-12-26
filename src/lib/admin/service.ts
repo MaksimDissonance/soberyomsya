@@ -205,7 +205,8 @@ export function listAdminUsers(
   requireAdminActor(db, actorId);
   const rows = db
     .prepare(
-      `SELECT u.id, u.email, u.display_name, u.avatar_config, u.role, u.banned_at, u.created_at,
+      `SELECT u.id, u.email, u.display_name, u.avatar_config, u.role, u.banned_at,
+              u.verified_organizer_at, u.created_at,
               (SELECT COUNT(*) FROM activities a WHERE a.organizer_id = u.id) AS activities_count,
               (SELECT COUNT(*) FROM reports r WHERE r.target_type = 'user' AND r.target_user_id = u.id) AS reports_against_count
        FROM users u
@@ -218,6 +219,7 @@ export function listAdminUsers(
     avatar_config: string | null;
     role: UserRole;
     banned_at: string | null;
+    verified_organizer_at: string | null;
     created_at: string;
     activities_count: number;
     reports_against_count: number;
@@ -229,8 +231,28 @@ export function listAdminUsers(
     avatarConfig: row.avatar_config || null,
     role: row.role,
     bannedAt: row.banned_at,
+    verifiedOrganizerAt: row.verified_organizer_at,
     createdAt: row.created_at,
     activitiesCount: row.activities_count,
     reportsAgainstCount: row.reports_against_count,
   }));
+}
+
+export function adminSetOrganizerVerified(
+  db: Db,
+  actorId: string | null | undefined,
+  targetUserId: string,
+  verified: boolean,
+  now: Date = new Date(),
+): void {
+  requireAdminActor(db, actorId);
+  const target = getActorById(db, targetUserId);
+  if (!target) throw new AppError("NOT_FOUND", "Пользователь не найден.");
+  if (target.banned_at && verified) {
+    throw new AppError("CONFLICT", "Нельзя подтвердить организатора, пока пользователь забанен.");
+  }
+  db.prepare("UPDATE users SET verified_organizer_at = ? WHERE id = ?").run(
+    verified ? now.toISOString() : null,
+    target.id,
+  );
 }

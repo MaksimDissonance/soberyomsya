@@ -8,8 +8,9 @@ import {
   toCurrentUser,
 } from "@/lib/auth/actors";
 import { parseAvatarConfig, serializeAvatarConfig } from "@/lib/avatar";
+import { verifyPassword } from "@/lib/auth/password";
 import { profileSchema, zodFieldErrors } from "@/lib/validation";
-import { listOrganizerUpcomingActivities } from "@/lib/activities/service";
+import { listOrganizerUpcomingActivities, getOrganizerStats } from "@/lib/activities/service";
 import {
   getBlockedIdsFor,
   hasBlockedUserDirectly,
@@ -100,6 +101,7 @@ export function getPublicProfile(
     createdAt: target.created_at,
     bannedAt: target.banned_at,
     role: target.role,
+    organizerStats: getOrganizerStats(db, target.id, now),
     activities,
     viewer: {
       isSelf,
@@ -112,4 +114,35 @@ export function getPublicProfile(
 
 export function getBlockedIdsForViewer(db: Db, viewerId: string): Set<string> {
   return getBlockedIdsFor(db, viewerId);
+}
+
+/**
+ * Удаляет аккаунт и связанные с ним данные (встречи, сообщения, жалобы, блокировки)
+ * после подтверждения паролем. Действие необратимо.
+ */
+export async function deleteAccount(
+  db: Db,
+  actorId: string | null | undefined,
+  password: string,
+): Promise<void> {
+  const actor = requireActiveActor(db, actorId);
+  if (!password) {
+    throw validationError({ password: "Введите пароль для подтверждения" });
+  }
+  const valid = await verifyPassword(password, actor.password_hash);
+  if (!valid) {
+    throw validationError({ password: "Неверный пароль" });
+  }
+  if (actor.role === "admin") {
+    const otherAdmins = db
+      .prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND id <> ? AND banned_at IS NULL")
+      .get(actor.id) as { count: number };
+    if (otherAdmins.count === 0) {
+      throw new AppError(
+        "CONFLICT",
+        "Нельзя удалить единственного администратора. Сначала назначьте другого администратора.",
+      );
+    }
+  }
+  db.prepare("DELETE FROM users WHERE id = ?").run(actor.id);
 }

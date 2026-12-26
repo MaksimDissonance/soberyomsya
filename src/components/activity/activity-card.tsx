@@ -2,21 +2,12 @@ import Link from "next/link";
 import { CalendarDays, MapPin, Ticket, Users } from "lucide-react";
 import type { ActivityCardData } from "@/lib/types";
 import { ACTIVITY_KIND_META, CATEGORY_LABELS } from "@/lib/constants";
-import { cn, goingLabel } from "@/lib/utils";
+import { cn, goingLabel, pluralRu } from "@/lib/utils";
 import { formatCardDate } from "@/lib/time";
+import { availabilityBadgeTone, getAvailabilityLabel } from "@/lib/activities/availability";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { SeatBar } from "@/components/ui/progress-ring";
-
-function statusText(activity: ActivityCardData): string | null {
-  if (activity.status === "cancelled") {
-    return activity.kind === "meetup" ? "Отменена" : "Отменено";
-  }
-  if (activity.status === "finished") {
-    return activity.kind === "meetup" ? "Завершена" : "Завершено";
-  }
-  return null;
-}
 
 export function ActivityCard({
   activity,
@@ -28,15 +19,17 @@ export function ActivityCard({
   className?: string;
 }) {
   const meta = ACTIVITY_KIND_META[activity.kind];
-  const status = statusText(activity);
-  const isCancelled = activity.status === "cancelled";
-  const topBadge = status ? (
-    <span className={cn("badge", isCancelled ? "badge-danger" : "badge-neutral")}>{status}</span>
-  ) : activity.isOrganizer ? (
+  const availabilityLabel = getAvailabilityLabel(activity.kind, activity.availability);
+  const topBadge = activity.isOrganizer ? (
     <span className="badge badge-accent">Вы {activity.kind === "event" ? "автор" : "организатор"}</span>
   ) : activity.isParticipant ? (
     <span className="badge badge-success">Вы идёте</span>
   ) : null;
+  const recruitingLeft =
+    activity.availability === "recruiting" && activity.minParticipants !== null
+      ? Math.max(0, activity.minParticipants - activity.participantsCount)
+      : 0;
+  const location = `${activity.city}${activity.district ? `, ${activity.district}` : ""}, ${activity.place}`;
 
   return (
     <article
@@ -54,13 +47,18 @@ export function ActivityCard({
         {topBadge}
       </div>
 
-      <div className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-muted">
-        {activity.kind === "event" ? (
-          <Ticket size={14} aria-hidden="true" />
-        ) : (
-          <Users size={14} aria-hidden="true" />
-        )}
-        <span>{meta.label}</span>
+      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
+        <span className="flex items-center gap-1.5">
+          {activity.kind === "event" ? (
+            <Ticket size={14} aria-hidden="true" />
+          ) : (
+            <Users size={14} aria-hidden="true" />
+          )}
+          <span>{meta.label}</span>
+        </span>
+        <span className={cn("badge", `badge-${availabilityBadgeTone(activity.availability)}`)}>
+          {availabilityLabel}
+        </span>
       </div>
 
       <h3 className="mt-2 text-xl font-extrabold leading-[1.15] text-ink">
@@ -84,15 +82,19 @@ export function ActivityCard({
         </p>
         <p className="flex items-start gap-2 text-muted">
           <MapPin size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-          <span className="line-clamp-2">
-            {activity.city}, {activity.place}
-          </span>
+          <span className="line-clamp-2">{location}</span>
         </p>
       </div>
 
       <div className="mt-auto space-y-3 pt-5">
         {activity.maxParticipants !== null && (
           <SeatBar count={activity.participantsCount} max={activity.maxParticipants} />
+        )}
+        {recruitingLeft > 0 && (
+          <p className="text-xs font-semibold" style={{ color: "var(--warning-ink)" }}>
+            Набирается: до минимума ещё {recruitingLeft}{" "}
+            {pluralRu(recruitingLeft, "человек", "человека", "человек")}
+          </p>
         )}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">

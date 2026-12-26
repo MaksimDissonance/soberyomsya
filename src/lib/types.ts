@@ -1,3 +1,4 @@
+import type { ActivityAvailability } from "./activities/availability";
 import type {
   ActivityKind,
   Category,
@@ -29,9 +30,12 @@ export interface ActivityCardData {
   category: Category;
   startsAt: string;
   city: string;
+  district: string;
   place: string;
   participantsCount: number;
   maxParticipants: number | null;
+  minParticipants: number | null;
+  availability: ActivityAvailability;
   organizer: PublicUser;
   participantsPreview: PublicUser[];
   status: ActivityEffectiveStatus;
@@ -39,23 +43,38 @@ export interface ActivityCardData {
   isParticipant?: boolean;
 }
 
+export interface OrganizerStats {
+  verified: boolean;
+  hostedCount: number;
+  markedCount: number;
+  attendedCount: number;
+  /** Целая доля пришедших среди отмеченных, например 86; null — отметок ещё не было. */
+  showRate: number | null;
+}
+
 export interface ActivityFilters {
   type: "all" | ActivityKind;
   category: Category | null;
   city: string | null;
+  district: string | null;
   date: string | null;
+  when: "today" | "weekend" | null;
 }
 
 export const EMPTY_ACTIVITY_FILTERS: ActivityFilters = {
   type: "all",
   category: null,
   city: null,
+  district: null,
   date: null,
+  when: null,
 };
 
 export interface ActivityParticipant extends PublicUser {
   isOrganizer: boolean;
   joinedAt: string;
+  /** Заполняется только для организатора после начала встречи. */
+  attended: boolean | null;
 }
 
 export interface ActivityDetails {
@@ -69,7 +88,12 @@ export interface ActivityDetails {
   place: string;
   sourceUrl: string | null;
   maxParticipants: number | null;
+  minParticipants: number | null;
+  district: string;
   organizer: PublicUser;
+  organizerStats: OrganizerStats;
+  availability: ActivityAvailability;
+  cancelReason: string;
   status: ActivityEffectiveStatus;
   isCancelled: boolean;
   isFinished: boolean;
@@ -86,6 +110,7 @@ export interface ActivityDetails {
     canCancel: boolean;
     canTransfer: boolean;
     canPost: boolean;
+    canMarkAttendance: boolean;
     isBlockedByViewer: boolean;
     hasReported: boolean;
   };
@@ -108,6 +133,7 @@ export interface ReportableUserProfile {
   createdAt: string;
   bannedAt: string | null;
   role: UserRole;
+  organizerStats: OrganizerStats;
   activities: ActivityCardData[];
   viewer: {
     isSelf: boolean;
@@ -162,14 +188,27 @@ export interface AdminUserItem {
   avatarConfig: string | null;
   role: UserRole;
   bannedAt: string | null;
+  verifiedOrganizerAt: string | null;
   createdAt: string;
   activitiesCount: number;
   reportsAgainstCount: number;
 }
 
+export interface NotificationView {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  link: string;
+  createdAt: string;
+  timeLabel: string;
+  readAt: string | null;
+}
+
 export interface CatalogResult {
   activities: ActivityCardData[];
   cities: string[];
+  districts: string[];
   totalUpcoming: number;
   featured: ActivityCardData | null;
 }

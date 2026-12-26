@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
+  BadgeCheck,
   CalendarDays,
   ExternalLink,
   Flag,
@@ -14,6 +15,7 @@ import {
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getDb } from "@/lib/db";
 import { getActivityDetails } from "@/lib/activities/service";
+import { availabilityBadgeTone, getAvailabilityLabel } from "@/lib/activities/availability";
 import { listRecentMessages } from "@/lib/chat/service";
 import {
   ACTIVITY_KIND_META,
@@ -28,7 +30,8 @@ import { CategoryIcon } from "@/components/ui/category-icon";
 import { NoticeBanner } from "@/components/ui/notice-banner";
 import { SeatBar } from "@/components/ui/progress-ring";
 import { ActivityActionCard, MobileActionBar } from "@/components/activity/action-panels";
-import { OrganizerControls } from "@/components/forms/activity-actions";
+import { ShareButton } from "@/components/activity/share-button";
+import { AttendanceForm, OrganizerControls } from "@/components/forms/activity-actions";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { ReportForm } from "@/components/forms/report-form";
 
@@ -39,7 +42,29 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const details = getActivityDetails(getDb(), id, null, new Date());
-  return { title: details?.title ?? "Встреча или событие" };
+  if (!details) return { title: "Встреча или событие" };
+  const description =
+    details.description.length > 160
+      ? `${details.description.slice(0, 157).trimEnd()}…`
+      : details.description;
+  const kindLabel = details.kind === "meetup" ? "Встреча" : "Событие";
+  const title = `${details.title} — ${kindLabel.toLowerCase()}`;
+  return {
+    title,
+    description,
+    openGraph: {
+      title: `${details.title} | Соберёмся`,
+      description,
+      type: "article",
+      locale: "ru_RU",
+      siteName: "Соберёмся",
+    },
+    twitter: {
+      card: "summary",
+      title: `${details.title} | Соберёмся`,
+      description,
+    },
+  };
 }
 
 function relevantNotice(details: ActivityDetails, code: string | undefined): string | null {
@@ -88,6 +113,16 @@ export default async function ActivityPage({
   );
   const max = details.maxParticipants;
   const noun = details.kind === "meetup" ? "встречу" : "событие";
+  const availabilityLabel = getAvailabilityLabel(details.kind, details.availability);
+  const recruitingLeft =
+    details.availability === "recruiting" && details.minParticipants !== null
+      ? Math.max(0, details.minParticipants - details.participantsCount)
+      : 0;
+  const cancelledNote =
+    details.cancelReason === "minimum_not_reached"
+      ? `Встреча отменена автоматически: не набралось минимальное число участников (минимум ${details.minParticipants ?? 2}). Участники получили уведомление.`
+      : meta.cancelledNote;
+  const location = `${details.city}${details.district ? `, ${details.district}` : ""}, ${details.place}`;
 
   return (
     <div className="container-page pb-36 pt-6 sm:pt-8 lg:pb-16">
@@ -116,7 +151,14 @@ export default async function ActivityPage({
             Организатор заблокирован. Активность не показывается в афише и недоступна пользователям.
           </NoticeBanner>
         )}
-        {details.isCancelled && <NoticeBanner tone="warning">{meta.cancelledNote}</NoticeBanner>}
+        {details.isCancelled && <NoticeBanner tone="warning">{cancelledNote}</NoticeBanner>}
+        {recruitingLeft > 0 && !details.isCancelled && !details.isFinished && (
+          <NoticeBanner tone="info">
+            Встреча набирается: нужно минимум {details.minParticipants} участников, осталось
+            добрать {recruitingLeft}. Если группа не соберётся за 4 часа до начала, встреча
+            отменится автоматически.
+          </NoticeBanner>
+        )}
       </div>
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
@@ -128,21 +170,17 @@ export default async function ActivityPage({
                 {CATEGORY_LABELS[details.category]}
               </span>
               <span className="chip">{meta.label}</span>
-              {details.isCancelled && (
-                <span className="badge badge-danger">
-                  {details.kind === "meetup" ? "Отменена" : "Отменено"}
-                </span>
-              )}
-              {details.isFinished && !details.isCancelled && (
-                <span className="badge badge-neutral">
-                  {details.kind === "meetup" ? "Завершена" : "Завершено"}
-                </span>
-              )}
+              <span className={`badge badge-${availabilityBadgeTone(details.availability)}`}>
+                {availabilityLabel}
+              </span>
             </div>
 
-            <h1 className="mt-4 text-3xl font-extrabold leading-[1.08] text-ink sm:text-4xl lg:text-[2.75rem]">
-              {details.title}
-            </h1>
+            <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+              <h1 className="text-3xl font-extrabold leading-[1.08] text-ink sm:text-4xl lg:text-[2.75rem]">
+                {details.title}
+              </h1>
+              <ShareButton title={details.title} />
+            </div>
 
             <div className="mt-5 grid gap-3.5 text-sm sm:grid-cols-2">
               <div className="flex items-start gap-2.5">
@@ -155,9 +193,7 @@ export default async function ActivityPage({
               <div className="flex items-start gap-2.5">
                 <MapPin size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
                 <div>
-                  <p className="font-semibold text-ink">
-                    {details.city}, {details.place}
-                  </p>
+                  <p className="font-semibold text-ink">{location}</p>
                   <p className="mt-0.5 text-muted">Общественное место</p>
                 </div>
               </div>
@@ -188,10 +224,28 @@ export default async function ActivityPage({
                   seed={details.organizer.id}
                   size={36}
                 />
-                <span>
+                <span className="flex flex-wrap items-center gap-1.5">
                   {meta.organizerLabel}: {details.organizer.displayName}
+                  {details.organizerStats.verified && (
+                    <span className="badge badge-success">
+                      <BadgeCheck size={13} aria-hidden="true" />
+                      Проверен
+                    </span>
+                  )}
                 </span>
               </Link>
+              {(details.organizerStats.verified || details.organizerStats.markedCount > 0) && (
+                <p className="mt-2 text-xs leading-relaxed text-muted">
+                  {details.organizerStats.verified && "Проверенный организатор."}{" "}
+                  {details.organizerStats.markedCount > 0 && (
+                    <>
+                      Явка: {details.organizerStats.showRate}% (пришло{" "}
+                      {details.organizerStats.attendedCount} из {details.organizerStats.markedCount}{" "}
+                      отмеченных).
+                    </>
+                  )}
+                </p>
+              )}
             </div>
           </header>
 
@@ -213,7 +267,15 @@ export default async function ActivityPage({
                   {max !== null
                     ? `${details.participantsCount} из ${max} идут`
                     : goingLabel(details.participantsCount)}
+                  {details.kind === "meetup" && details.minParticipants !== null && (
+                    <> · минимум для встречи: {details.minParticipants}</>
+                  )}
                 </p>
+                {recruitingLeft > 0 && (
+                  <p className="mt-1 text-xs font-semibold" style={{ color: "var(--warning-ink)" }}>
+                    Набирается: осталось добрать {recruitingLeft} до минимума.
+                  </p>
+                )}
               </div>
               {max !== null && (
                 <div className="w-40 sm:w-56">
@@ -249,14 +311,36 @@ export default async function ActivityPage({
                       {participant.displayName}
                       {user && participant.id === user.id ? " (вы)" : ""}
                     </Link>
-                    {participant.isOrganizer && (
-                      <span className="badge badge-accent mt-1">{meta.organizerLabel}</span>
-                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {participant.isOrganizer && (
+                        <span className="badge badge-accent">{meta.organizerLabel}</span>
+                      )}
+                      {details.viewer.canMarkAttendance &&
+                        !participant.isOrganizer &&
+                        participant.attended !== null && (
+                          <span
+                            className={
+                              participant.attended ? "badge badge-success" : "badge badge-neutral"
+                            }
+                          >
+                            {participant.attended ? "Пришёл(ла)" : "Не пришёл(ла)"}
+                          </span>
+                        )}
+                    </div>
                   </div>
                 </li>
               ))}
             </ul>
           </section>
+
+          {details.viewer.canMarkAttendance && (
+            <section id="attendance" className="card scroll-mt-24 p-5 sm:p-6">
+              <h2 className="text-lg font-extrabold text-ink">Отметить явку</h2>
+              <div className="mt-3">
+                <AttendanceForm activityId={details.id} participants={otherParticipants} />
+              </div>
+            </section>
+          )}
 
           {details.viewer.isOrganizer && details.viewer.canCancel && (
             <section id="manage" className="card scroll-mt-24 p-5 sm:p-6 lg:hidden">

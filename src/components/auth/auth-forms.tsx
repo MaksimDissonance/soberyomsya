@@ -143,6 +143,71 @@ export function SignUpForm({ next }: { next: string }) {
           </p>
         )}
       </div>
+      <div>
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink">
+          <input
+            type="checkbox"
+            name="ageConfirmed"
+            required
+            className="mt-0.5 h-4 w-4 shrink-0"
+            style={{ accentColor: "var(--accent)" }}
+            aria-invalid={Boolean(errors.ageConfirmed)}
+            aria-describedby={errors.ageConfirmed ? "signup-age-error" : undefined}
+          />
+          <span>Мне уже исполнилось 14 лет</span>
+        </label>
+        <FieldError id="signup-age-error" message={errors.ageConfirmed} />
+      </div>
+
+      <div>
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink">
+          <input
+            type="checkbox"
+            name="termsAccepted"
+            required
+            className="mt-0.5 h-4 w-4 shrink-0"
+            style={{ accentColor: "var(--accent)" }}
+            aria-invalid={Boolean(errors.termsAccepted)}
+            aria-describedby={errors.termsAccepted ? "signup-terms-error" : "signup-terms-hint"}
+          />
+          <span>
+            Я принимаю{" "}
+            <Link
+              href="/legal/terms"
+              target="_blank"
+              className="font-semibold text-accent underline"
+            >
+              пользовательское соглашение
+            </Link>
+            ,{" "}
+            <Link
+              href="/legal/privacy"
+              target="_blank"
+              className="font-semibold text-accent underline"
+            >
+              политику конфиденциальности
+            </Link>{" "}
+            и обязуюсь соблюдать{" "}
+            <Link
+              href="/legal/rules"
+              target="_blank"
+              className="font-semibold text-accent underline"
+            >
+              правила встреч
+            </Link>
+            .
+          </span>
+        </label>
+        {errors.termsAccepted ? (
+          <FieldError id="signup-terms-error" message={errors.termsAccepted} />
+        ) : (
+          <p id="signup-terms-hint" className="hint pl-6">
+            Для 14–17 лет: расскажите родителям, куда и с кем идёте, и выбирайте только людные
+            общественные места.
+          </p>
+        )}
+      </div>
+
       <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={pending}>
         {pending ? "Создаём аккаунт…" : "Создать аккаунт"}
         {!pending && <ArrowRight size={18} aria-hidden="true" />}

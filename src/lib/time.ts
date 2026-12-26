@@ -85,6 +85,24 @@ export function todayInAppTimezone(now: Date = new Date(), timeZone = getAppTime
   return dateStringInTimezone(now, timeZone);
 }
 
+/** Ближайшие выходные (суббота 00:00 — понедельник 00:00) в часовом поясе приложения. */
+export function weekendRangeUtc(
+  now: Date = new Date(),
+  timeZone = getAppTimezone(),
+): { start: string; end: string } {
+  const today = dateStringInTimezone(now, timeZone);
+  const isoWeekday = Number(formatInTimeZone(now, timeZone, "i")); // 1 = понедельник … 7 = воскресенье
+  let saturday: string;
+  if (isoWeekday === 6) saturday = today;
+  else if (isoWeekday === 7) saturday = addDaysToDateString(today, -1);
+  else saturday = addDaysToDateString(today, 6 - isoWeekday);
+  const monday = addDaysToDateString(saturday, 2);
+  return {
+    start: fromZonedTime(`${saturday}T00:00:00`, timeZone).toISOString(),
+    end: fromZonedTime(`${monday}T00:00:00`, timeZone).toISOString(),
+  };
+}
+
 export function formatCardDate(iso: string, timeZone = getAppTimezone()): string {
   const datePart = formatInTimeZone(new Date(iso), timeZone, "d MMM", { locale: ru }).replace(/\.$/, "");
   const weekday = formatInTimeZone(new Date(iso), timeZone, "EEEEEE", { locale: ru });

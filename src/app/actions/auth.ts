@@ -33,6 +33,21 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
   const next = safeNextPath(formString(formData, "next"));
   const email = formString(formData, "email");
   const password = formString(formData, "password");
+  const ageConfirmed = formString(formData, "ageConfirmed") === "on";
+  const termsAccepted = formString(formData, "termsAccepted") === "on";
+  if (!ageConfirmed || !termsAccepted) {
+    const fieldErrors: Record<string, string> = {};
+    if (!ageConfirmed) fieldErrors.ageConfirmed = "Подтвердите, что вам исполнилось 14 лет";
+    if (!termsAccepted) {
+      fieldErrors.termsAccepted = "Нужно принять соглашение, политику и правила встреч";
+    }
+    return {
+      ok: false,
+      message: "Поставьте обе отметки, чтобы создать аккаунт.",
+      fieldErrors,
+      values,
+    };
+  }
 
   let session: { token: string; expiresAt: string };
   try {

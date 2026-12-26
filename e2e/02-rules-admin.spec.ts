@@ -60,7 +60,7 @@ test("лимит мест, передача роли, отмена и досту
   await boris.page.getByRole("button", { name: "Да, отменить встречу" }).click();
   await boris.page.waitForURL(/notice=cancelled/, { timeout: 20_000 });
   await expect(boris.page.getByText("Встреча отменена.", { exact: false }).first()).toBeVisible();
-  await expect(boris.page.getByText("Отменена", { exact: true })).toBeVisible();
+  await expect(boris.page.getByText("Отменена", { exact: true }).first()).toBeVisible();
   await expect(
     boris.page.getByText("Обсуждение доступно только для чтения: активность отменена."),
   ).toBeVisible();

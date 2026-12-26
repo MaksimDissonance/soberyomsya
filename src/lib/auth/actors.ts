@@ -12,6 +12,7 @@ export interface ActorRow {
   avatar_config: string;
   role: UserRole;
   banned_at: string | null;
+  verified_organizer_at?: string | null;
   created_at: string;
 }
 

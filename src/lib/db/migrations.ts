@@ -123,4 +123,39 @@ export const MIGRATIONS: Migration[] = [
       VALUES ('theme', 'clean-blue', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
     `,
   },
+  {
+    version: 2,
+    name: "launch readiness: group minimum, attendance, reputation, notifications",
+    sql: `
+      ALTER TABLE users ADD COLUMN verified_organizer_at TEXT;
+
+      ALTER TABLE activities ADD COLUMN min_participants INTEGER;
+      ALTER TABLE activities ADD COLUMN district TEXT NOT NULL DEFAULT '';
+      ALTER TABLE activities ADD COLUMN cancel_reason TEXT NOT NULL DEFAULT '';
+      ALTER TABLE activities ADD COLUMN reminder_24_sent_at TEXT;
+      ALTER TABLE activities ADD COLUMN reminder_2_sent_at TEXT;
+
+      UPDATE activities
+      SET min_participants = 2
+      WHERE kind = 'meetup' AND min_participants IS NULL;
+
+      ALTER TABLE participants ADD COLUMN attended INTEGER CHECK (attended IN (0, 1));
+      ALTER TABLE participants ADD COLUMN attendance_marked_at TEXT;
+
+      CREATE TABLE notifications (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        link TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        read_at TEXT,
+        emailed_at TEXT
+      );
+      CREATE INDEX notifications_user_idx ON notifications(user_id, created_at);
+      CREATE INDEX notifications_unread_idx ON notifications(user_id, read_at);
+      CREATE INDEX notifications_email_idx ON notifications(emailed_at, created_at);
+    `,
+  },
 ];

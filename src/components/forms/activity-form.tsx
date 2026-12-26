@@ -12,6 +12,7 @@ import {
   LIMITS,
   type ActivityKind,
 } from "@/lib/constants";
+import { MIN_PARTICIPANTS_DEFAULT } from "@/lib/activities/availability";
 import { cn } from "@/lib/utils";
 import { NoticeBanner } from "@/components/ui/notice-banner";
 
@@ -166,7 +167,7 @@ export function ActivityForm({
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <div>
           <label htmlFor="activity-category" className="label">
             Категория
@@ -213,6 +214,32 @@ export function ActivityForm({
             ))}
           </datalist>
           <FieldError id="activity-city-error" message={getError(state, "city")} />
+        </div>
+
+        <div>
+          <label htmlFor="activity-district" className="label">
+            Район или метро
+          </label>
+          <input
+            id="activity-district"
+            name="district"
+            type="text"
+            className="input"
+            placeholder="Например, Басманный или м. Курская"
+            maxLength={80}
+            defaultValue={values?.district ?? ""}
+            aria-invalid={Boolean(getError(state, "district"))}
+            aria-describedby={
+              getError(state, "district") ? "activity-district-error" : "activity-district-hint"
+            }
+          />
+          {getError(state, "district") ? (
+            <FieldError id="activity-district-error" message={getError(state, "district")} />
+          ) : (
+            <p id="activity-district-hint" className="hint">
+              Необязательно. Помогает найти встречи рядом с вами.
+            </p>
+          )}
         </div>
       </div>
 
@@ -289,32 +316,67 @@ export function ActivityForm({
       </div>
 
       {kind === "meetup" ? (
-        <div className="sm:max-w-[50%]">
-          <label htmlFor="activity-max" className="label">
-            Сколько человек нужно
-          </label>
-          <input
-            id="activity-max"
-            name="maxParticipants"
-            type="number"
-            className="input"
-            required
-            min={LIMITS.participantsMin}
-            max={LIMITS.participantsMax}
-            step={1}
-            defaultValue={values?.maxParticipants || String(LIMITS.defaultMaxParticipants)}
-            aria-invalid={Boolean(getError(state, "maxParticipants"))}
-            aria-describedby={
-              getError(state, "maxParticipants") ? "activity-max-error" : "activity-max-hint"
-            }
-          />
-          {getError(state, "maxParticipants") ? (
-            <FieldError id="activity-max-error" message={getError(state, "maxParticipants")} />
-          ) : (
-            <p id="activity-max-hint" className="hint">
-              От 2 до 50 человек, включая вас как организатора.
-            </p>
-          )}
+        <div className="space-y-3">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="activity-max" className="label">
+                Сколько человек нужно
+              </label>
+              <input
+                id="activity-max"
+                name="maxParticipants"
+                type="number"
+                className="input"
+                required
+                min={LIMITS.participantsMin}
+                max={LIMITS.participantsMax}
+                step={1}
+                defaultValue={values?.maxParticipants || String(LIMITS.defaultMaxParticipants)}
+                aria-invalid={Boolean(getError(state, "maxParticipants"))}
+                aria-describedby={
+                  getError(state, "maxParticipants") ? "activity-max-error" : "activity-max-hint"
+                }
+              />
+              {getError(state, "maxParticipants") ? (
+                <FieldError id="activity-max-error" message={getError(state, "maxParticipants")} />
+              ) : (
+                <p id="activity-max-hint" className="hint">
+                  От 2 до 50 человек, включая вас как организатора.
+                </p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="activity-min" className="label">
+                Минимум участников
+              </label>
+              <input
+                id="activity-min"
+                name="minParticipants"
+                type="number"
+                className="input"
+                required
+                min={LIMITS.participantsMin}
+                max={LIMITS.participantsMax}
+                step={1}
+                defaultValue={values?.minParticipants || String(MIN_PARTICIPANTS_DEFAULT)}
+                aria-invalid={Boolean(getError(state, "minParticipants"))}
+                aria-describedby={
+                  getError(state, "minParticipants") ? "activity-min-error" : "activity-min-hint"
+                }
+              />
+              {getError(state, "minParticipants") ? (
+                <FieldError
+                  id="activity-min-error"
+                  message={getError(state, "minParticipants")}
+                />
+              ) : (
+                <p id="activity-min-hint" className="hint">
+                  Минимум для встречи. Если к ней останется меньше людей, чем нужно, — за 4 часа до
+                  начала она отменится сама, а участники получат уведомление.
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       ) : (
         <div>

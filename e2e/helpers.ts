@@ -29,6 +29,8 @@ export async function signUp(
   await page.goto(`/signup${query}`, { waitUntil: "networkidle" });
   await page.getByLabel("Email").fill(options.email);
   await page.getByLabel("Пароль").fill(options.password ?? DEFAULT_PASSWORD);
+  await page.locator('input[name="ageConfirmed"]').check();
+  await page.locator('input[name="termsAccepted"]').check();
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
   await page.waitForURL((url) => url.pathname === "/welcome", { timeout: 20_000 });
 }
@@ -98,8 +100,10 @@ export async function createMeetup(
     daysAhead?: number;
     time?: string;
     city?: string;
+    district?: string;
     place: string;
     maxParticipants?: number;
+    minParticipants?: number;
   },
 ): Promise<string> {
   const { date, time } = futureDate(data.daysAhead ?? 3, data.time ?? "19:00");
@@ -110,8 +114,12 @@ export async function createMeetup(
   await page.getByLabel("Дата").fill(date);
   await page.getByLabel("Время").fill(time);
   await page.getByLabel("Город").fill(data.city ?? "Москва");
+  if (data.district) await page.getByLabel("Район или метро").fill(data.district);
   await page.getByLabel("Место").fill(data.place);
   await page.getByLabel("Сколько человек нужно").fill(String(data.maxParticipants ?? 4));
+  if (data.minParticipants !== undefined) {
+    await page.getByLabel("Минимум участников").fill(String(data.minParticipants));
+  }
   await page.getByRole("button", { name: "Создать встречу", exact: true }).click();
   await page.waitForURL(/\/activities\/[0-9a-f-]+\?notice=created/, { timeout: 20_000 });
   return extractActivityId(page.url());

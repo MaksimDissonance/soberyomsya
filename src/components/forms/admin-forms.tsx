@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import {
   adminHideActivityAction,
+  adminSetOrganizerVerifiedAction,
   adminSetReportStatusAction,
   adminSetUserBannedAction,
 } from "@/app/actions/admin";
@@ -100,6 +101,62 @@ export function ReportAdminActions({
         )}
       </div>
       <ActiveStateMessage states={[statusState, hideState, banState]} />
+    </div>
+  );
+}
+
+export function AdminOrganizerVerifyButton({
+  userId,
+  verified,
+  disabled = false,
+  disabledReason,
+}: {
+  userId: string;
+  verified: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
+}) {
+  const [state, action, pending] = useActionState(adminSetOrganizerVerifiedAction, null);
+
+  if (disabled) {
+    return (
+      <button
+        type="button"
+        className="btn btn-outline btn-sm"
+        disabled
+        title={disabledReason}
+      >
+        {verified ? "Снять проверку" : "Подтвердить организатора"}
+      </button>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <form action={action}>
+        <input type="hidden" name="userId" value={userId} />
+        <input type="hidden" name="verified" value={verified ? "false" : "true"} />
+        <button
+          type="submit"
+          className={verified ? "btn btn-outline btn-sm" : "btn btn-soft btn-sm"}
+          disabled={pending}
+        >
+          {pending
+            ? "Сохраняем…"
+            : verified
+              ? "Снять проверку"
+              : "Подтвердить организатора"}
+        </button>
+      </form>
+      {state?.message && (
+        <p
+          className={state.ok ? "text-xs font-semibold" : "field-error"}
+          role={state.ok ? "status" : "alert"}
+          style={state.ok ? { color: "var(--success-ink)" } : undefined}
+        >
+          {state.message}
+        </p>
+      )}
     </div>
   );
 }

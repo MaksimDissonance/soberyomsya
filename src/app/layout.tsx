@@ -6,6 +6,8 @@ import { connection } from "next/server";
 import "./globals.css";
 import { SITE_DESCRIPTION, SITE_NAME, THEME_COOKIE, resolveTheme } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { getDb } from "@/lib/db";
+import { countUnreadNotifications } from "@/lib/notifications/service";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
@@ -36,12 +38,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const cookieStore = await cookies();
   const theme = resolveTheme(cookieStore.get(THEME_COOKIE)?.value);
   const user = await getCurrentUser();
+  const unreadNotifications = user ? countUnreadNotifications(getDb(), user.id) : 0;
 
   return (
     <html lang="ru" data-theme={theme} data-scroll-behavior="smooth" className={onest.variable}>
       <body>
         <div className="flex min-h-screen flex-col pb-20 lg:pb-0">
-          <SiteHeader user={user} />
+          <SiteHeader user={user} unreadNotifications={unreadNotifications} />
           <main className="flex-1">{children}</main>
           <SiteFooter />
           <MobileTabBar

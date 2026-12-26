@@ -8,6 +8,7 @@ import {
   THEME_IDS,
 } from "./constants";
 import { parseAvatarConfig } from "./avatar";
+import { MIN_PARTICIPANTS_DEFAULT } from "./activities/availability";
 import { getAppTimezone, isValidDateString, localDateTimeToUtc } from "./time";
 import { normalizeCity, normalizeWhitespace } from "./utils";
 
@@ -168,7 +169,14 @@ export const activityRawSchema = z.object({
         .min(LIMITS.placeMin, "Место — от 3 до 140 символов")
         .max(LIMITS.placeMax, "Место — от 3 до 140 символов"),
     ),
+  district: z
+    .string()
+    .optional()
+    .default("")
+    .transform((value) => normalizeWhitespace(value))
+    .pipe(z.string().max(80, "Район или метро — не длиннее 80 символов")),
   maxParticipants: z.string().optional().default(""),
+  minParticipants: z.string().optional().default(""),
   sourceUrl: z.string().optional().default(""),
 });
 
@@ -181,7 +189,9 @@ export interface ActivityRawInput {
   time: string;
   city: string;
   place: string;
+  district?: string;
   maxParticipants?: string;
+  minParticipants?: string;
   sourceUrl?: string;
 }
 
@@ -192,9 +202,11 @@ export interface ActivityInput {
   category: (typeof CATEGORY_VALUES)[number];
   startsAt: string;
   city: string;
+  district: string;
   place: string;
   sourceUrl: string | null;
   maxParticipants: number | null;
+  minParticipants: number | null;
 }
 
 export type ActivityParseResult =
@@ -227,6 +239,7 @@ export function parseActivityInput(
   }
 
   let maxParticipants: number | null = null;
+  let minParticipants: number | null = null;
   let sourceUrl: string | null = null;
 
   if (value.kind === "meetup") {
@@ -239,6 +252,20 @@ export function parseActivityInput(
         errors.maxParticipants = "Укажите число участников от 2 до 50";
       } else {
         maxParticipants = parsed;
+      }
+    }
+
+    const minDigits = value.minParticipants.trim() || String(MIN_PARTICIPANTS_DEFAULT);
+    if (!/^\d+$/.test(minDigits)) {
+      errors.minParticipants = "Укажите минимум участников от 2 до 50";
+    } else {
+      const parsedMin = Number(minDigits);
+      if (parsedMin < LIMITS.participantsMin || parsedMin > LIMITS.participantsMax) {
+        errors.minParticipants = "Укажите минимум участников от 2 до 50";
+      } else if (maxParticipants !== null && parsedMin > maxParticipants) {
+        errors.minParticipants = "Минимум не может быть больше максимума";
+      } else {
+        minParticipants = parsedMin;
       }
     }
   } else {
@@ -272,9 +299,11 @@ export function parseActivityInput(
       category: value.category,
       startsAt,
       city: value.city,
+      district: value.district,
       place: value.place,
       sourceUrl,
       maxParticipants,
+      minParticipants,
     },
   };
 }

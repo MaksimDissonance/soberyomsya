@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, CalendarX2, Flag } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CalendarX2, Flag } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getDb } from "@/lib/db";
 import { getActorById } from "@/lib/auth/actors";
@@ -75,11 +75,34 @@ export default async function UserProfilePage({
                   {profile.displayName || "Без имени"}
                 </h1>
                 {profile.role === "admin" && <span className="badge badge-accent">Администратор</span>}
+                {profile.organizerStats.verified && (
+                  <span className="badge badge-success">
+                    <BadgeCheck size={13} aria-hidden="true" />
+                    Проверенный организатор
+                  </span>
+                )}
                 {profile.bannedAt && <span className="badge badge-danger">Заблокирован</span>}
               </div>
               <p className="mt-1 text-sm text-muted">
                 С нами с {formatMonthYear(profile.createdAt)}
               </p>
+              {(profile.organizerStats.hostedCount > 0 ||
+                profile.organizerStats.markedCount > 0) && (
+                <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                  {profile.organizerStats.hostedCount > 0 && (
+                    <span className="chip">
+                      Проведено встреч и событий: {profile.organizerStats.hostedCount}
+                    </span>
+                  )}
+                  {profile.organizerStats.markedCount > 0 && (
+                    <span className="chip">
+                      Явка: {profile.organizerStats.showRate}% (пришло{" "}
+                      {profile.organizerStats.attendedCount} из{" "}
+                      {profile.organizerStats.markedCount} отмеченных)
+                    </span>
+                  )}
+                </div>
+              )}
               <p className="mt-4 max-w-2xl whitespace-pre-line text-[0.98rem] leading-relaxed text-ink">
                 {profile.bio || "Пользователь пока не рассказал о себе."}
               </p>

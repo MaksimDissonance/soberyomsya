@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { sendMessage } from "@/lib/chat/service";
 import { isAppError } from "@/lib/errors";
 import type { SendMessageResult } from "@/lib/forms";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function sendMessageAction(input: {
   activityId: string;
@@ -16,6 +17,15 @@ export async function sendMessageAction(input: {
   }
   if (!user.displayName.trim()) {
     return { ok: false, code: "FORBIDDEN", message: "Сначала заполните профиль." };
+  }
+
+  const chatLimit = checkRateLimit(`chat:${user.id}`, 20, 30_000);
+  if (!chatLimit.allowed) {
+    return {
+      ok: false,
+      code: "RATE_LIMITED",
+      message: "Слишком часто отправляете сообщения. Подождите пару секунд.",
+    };
   }
 
   try {

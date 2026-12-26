@@ -17,10 +17,15 @@ export function buildResetUrl(token: string): string {
   return `${base}/reset-password?token=${encodeURIComponent(token)}`;
 }
 
-export async function sendPasswordResetEmail(options: {
+export function appUrl(path = "/"): string {
+  const base = (process.env.APP_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export async function sendEmail(message: {
   to: string;
-  displayName: string;
-  resetUrl: string;
+  subject: string;
+  text: string;
 }): Promise<void> {
   if (!isSmtpConfigured()) {
     throw new Error("SMTP не настроен: заполните SMTP_HOST и SMTP_FROM.");
@@ -35,9 +40,21 @@ export async function sendPasswordResetEmail(options: {
     auth: user ? { user, pass: process.env.SMTP_PASSWORD ?? "" } : undefined,
   });
 
-  const name = options.displayName.trim() || "друг";
   await transporter.sendMail({
     from: smtpFrom(),
+    to: message.to,
+    subject: message.subject,
+    text: message.text,
+  });
+}
+
+export async function sendPasswordResetEmail(options: {
+  to: string;
+  displayName: string;
+  resetUrl: string;
+}): Promise<void> {
+  const name = options.displayName.trim() || "друг";
+  await sendEmail({
     to: options.to,
     subject: "Сброс пароля в «Соберёмся»",
     text: [

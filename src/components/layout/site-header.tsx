@@ -1,11 +1,17 @@
 import Link from "next/link";
-import { LogOut, Palette } from "lucide-react";
+import { Bell, LogOut, Palette } from "lucide-react";
 import type { CurrentUser } from "@/lib/types";
 import { logoutAction } from "@/app/actions/auth";
 import { Logo } from "@/components/ui/logo";
 import { Avatar } from "@/components/ui/avatar";
 
-export function SiteHeader({ user }: { user: CurrentUser | null }) {
+export function SiteHeader({
+  user,
+  unreadNotifications = 0,
+}: {
+  user: CurrentUser | null;
+  unreadNotifications?: number;
+}) {
   const displayName = user?.displayName.trim() || "Профиль";
   return (
     <header className="site-header">
@@ -48,6 +54,27 @@ export function SiteHeader({ user }: { user: CurrentUser | null }) {
           </Link>
           {user ? (
             <>
+              <Link
+                href="/notifications"
+                className="icon-btn relative"
+                aria-label={
+                  unreadNotifications > 0
+                    ? `Уведомления, непрочитанных: ${unreadNotifications}`
+                    : "Уведомления"
+                }
+                title="Уведомления"
+              >
+                <Bell size={18} aria-hidden="true" />
+                {unreadNotifications > 0 && (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 inline-flex min-w-[18px] items-center justify-center rounded-full px-1 text-[0.65rem] font-bold leading-[18px]"
+                    style={{ background: "var(--accent)", color: "var(--accent-ink)" }}
+                    aria-hidden="true"
+                  >
+                    {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                  </span>
+                )}
+              </Link>
               <Link
                 href="/me"
                 className="hidden items-center gap-2 rounded-full border border-border bg-surface py-1 pl-1 pr-3.5 text-sm font-semibold text-ink no-underline transition-colors hover:border-ink sm:inline-flex"

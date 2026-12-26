@@ -129,6 +129,8 @@ export const HOME_NOTICES: Record<string, string> = {
   blocked: "Пользователь заблокирован. Его встречи, события и профиль больше не показываются вам.",
   unblocked: "Пользователь разблокирован.",
   "logged-out": "Вы вышли из аккаунта.",
+  "account-deleted":
+    "Аккаунт и связанные с ним данные удалены. Спасибо, что были с нами, — возвращайтесь, если захочется.",
 };
 
 export const ME_NOTICES: Record<string, string> = {

@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import { listAdminUsers } from "@/lib/admin/service";
 import { formatShortDate } from "@/lib/time";
 import { Avatar } from "@/components/ui/avatar";
-import { AdminUserBanButton } from "@/components/forms/admin-forms";
+import { AdminOrganizerVerifyButton, AdminUserBanButton } from "@/components/forms/admin-forms";
 
 export const metadata: Metadata = { title: "Пользователи" };
 
@@ -20,7 +20,8 @@ export default async function AdminUsersPage() {
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">
           Бан завершает все сессии, запрещает вход, убирает активности пользователя из афиши и
           закрывает новые жалобы на него. Разбан возвращает доступ. Администраторов и себя
-          заблокировать нельзя.
+          заблокировать нельзя. Подтверждение организатора ставит бейдж «Проверен» в профиле и на
+          его встречах — отмечайте так тех, кого знаете лично или проверили вручную.
         </p>
       </div>
 
@@ -55,6 +56,9 @@ export default async function AdminUsersPage() {
                       {user.displayName || "Без имени"}
                     </Link>
                     {user.role === "admin" && <span className="badge badge-accent">Админ</span>}
+                    {user.verifiedOrganizerAt && (
+                      <span className="badge badge-success">Проверенный организатор</span>
+                    )}
                     {user.bannedAt && <span className="badge badge-danger">Забанен</span>}
                     {isSelf && <span className="badge badge-neutral">Это вы</span>}
                   </div>
@@ -66,7 +70,13 @@ export default async function AdminUsersPage() {
                   </p>
                 </div>
               </div>
-              <div className="shrink-0">
+              <div className="flex shrink-0 flex-wrap items-start gap-2">
+                <AdminOrganizerVerifyButton
+                  userId={user.id}
+                  verified={Boolean(user.verifiedOrganizerAt)}
+                  disabled={Boolean(user.bannedAt) && !user.verifiedOrganizerAt}
+                  disabledReason="Сначала разблокируйте пользователя"
+                />
                 <AdminUserBanButton
                   userId={user.id}
                   banned={Boolean(user.bannedAt)}

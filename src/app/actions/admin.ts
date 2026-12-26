@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import {
   adminHideActivity,
+  adminSetOrganizerVerified,
   adminSetReportStatus,
   adminSetUserBanned,
 } from "@/lib/admin/service";
@@ -69,5 +70,30 @@ export async function adminSetUserBannedAction(
   return {
     ok: true,
     message: banned ? "Пользователь заблокирован." : "Пользователь разблокирован.",
+  };
+}
+
+export async function adminSetOrganizerVerifiedAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  void _prev;
+  const user = await requireAdminAction("/admin/users");
+  const userId = formString(formData, "userId");
+  const verified = formString(formData, "verified") === "true";
+
+  try {
+    adminSetOrganizerVerified(getDb(), user.id, userId, verified, new Date());
+  } catch (error) {
+    return errorToFormState(error);
+  }
+
+  revalidatePath("/admin/users");
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    message: verified
+      ? "Организатор подтверждён — бейдж появится в профиле и на встречах."
+      : "Подтверждение организатора снято.",
   };
 }
