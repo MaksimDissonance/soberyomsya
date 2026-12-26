@@ -33,7 +33,7 @@ test("лендинг по настолкам: UTM передаётся в CTA, �
     "/board-games?utm_source=vk&utm_medium=social&utm_campaign=e2e_launch",
     { waitUntil: "networkidle" },
   );
-  const organizerCta = page.getByRole("link", { name: "Создать встречу" }).first();
+  const organizerCta = page.locator("main").getByRole("link", { name: "Создать встречу" }).first();
   const organizerHref = await organizerCta.getAttribute("href");
   expect(organizerHref).toContain("category=board_games");
   expect(organizerHref).toContain("utm_source=vk");
@@ -72,4 +72,20 @@ test("лендинг по настолкам: UTM передаётся в CTA, �
   expect(missing.status()).toBe(404);
 
   await context.close();
+});
+
+test("в шапке доступны основные действия, «Найти событие» открывает события", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.getByRole("link", { name: "Настолки в Москве" }).first()).toBeVisible();
+  const findEvent = page.getByRole("link", { name: "Найти событие" }).first();
+  await expect(findEvent).toBeVisible();
+  await expect(page.getByRole("link", { name: "Создать встречу" }).first()).toBeVisible();
+  await findEvent.click();
+  await expect(page).toHaveURL(/type=event/);
+  await expect(page.getByRole("link", { name: "События", exact: true })).toHaveAttribute(
+    "data-active",
+    "true",
+  );
 });

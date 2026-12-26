@@ -899,6 +899,50 @@
     background: var(--accent-soft);
   }
 
+  .quick-link {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 40px;
+    padding: 0.4rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 650;
+    line-height: 1.15;
+    white-space: nowrap;
+    text-decoration: none;
+    transition:
+      border-color 0.16s ease,
+      background-color 0.16s ease,
+      color 0.16s ease;
+  }
+
+  .quick-link:hover {
+    border-color: var(--ink);
+  }
+
+  .quick-link:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .quick-link-primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .quick-link-primary:hover {
+    border-color: transparent;
+    background: var(--accent-hover);
+    color: var(--accent-ink);
+  }
+
   .sheet-backdrop {
     position: fixed;
     inset: 0;
