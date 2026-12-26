@@ -219,7 +219,8 @@ export function serializeAvatarConfig(config: AvatarConfig): string {
   return JSON.stringify(avatarConfigSchema.parse(config));
 }
 
-export function avatarDataUri(config: AvatarConfig, seed = "soberyomsya"): string {
+/** SVG-аватар по конфигурации: используется API-маршрутом и клиентским превью. */
+export function avatarSvg(config: AvatarConfig, seed = "soberyomsya"): string {
   return createAvatar(avataaars, {
     seed,
     skinColor: [config.skinColor],
@@ -238,7 +239,41 @@ export function avatarDataUri(config: AvatarConfig, seed = "soberyomsya"): strin
     eyebrows: ["defaultNatural"],
     mouth: ["smile"],
     backgroundColor: [],
-  }).toDataUri();
+  }).toString();
+}
+
+export function avatarDataUri(config: AvatarConfig, seed = "soberyomsya"): string {
+  const svg = avatarSvg(config, seed);
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/** Кодирует конфигурацию аватара в короткий base64url-параметр для URL. */
+export function encodeAvatarConfigParam(config: AvatarConfig): string {
+  const json = serializeAvatarConfig(config);
+  return btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+export function parseAvatarConfigParam(raw: string | null | undefined): AvatarConfig | null {
+  if (!raw || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+  try {
+    const base64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    return parseAvatarConfig(atob(padded));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * URL аватара для <img>: SVG генерируется на сервере и кешируется браузером
+ * на год, поэтому HTML страницы не раздувается десятками килобайт data-URI.
+ */
+export function avatarImageUrl(config: AvatarConfig, seed = "soberyomsya"): string {
+  const params = new URLSearchParams({
+    c: encodeAvatarConfigParam(config),
+    s: seed.slice(0, 80),
+  });
+  return `/api/avatar?${params.toString()}`;
 }
 
 export function avatarOptions<T extends string>(

@@ -75,8 +75,13 @@ test("возраст 14+, район, статус набора и уведом�
   await expect(page).toHaveURL(/when=today/);
   await page.getByRole("link", { name: "Сбросить всё" }).click();
   await expect(page).not.toHaveURL(/when=/);
-  await page.getByLabel("Район или метро").selectOption("Тестовый район");
+  await page.getByRole("button", { name: /^Район или метро/ }).click();
+  const districtDialog = page.getByRole("dialog", { name: "Район или метро" });
+  await expect(districtDialog).toBeVisible();
+  await districtDialog.getByLabel("Найти район или метро").fill("Тестовый");
+  await districtDialog.getByRole("option", { name: "Тестовый район", exact: true }).click();
   await expect(page).toHaveURL(/district=/);
+  await expect(districtDialog).toHaveCount(0);
   await expect(page.getByRole("link", { name: `Подробнее: ${title}` })).toBeVisible();
 
   // Второй участник присоединяется — организатору приходит уведомление.

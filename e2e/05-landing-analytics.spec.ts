@@ -43,5 +43,33 @@ test("лендинг по настолкам: UTM передаётся в CTA, �
   await expect(page.getByLabel("Категория")).toHaveValue("board_games");
   await expect(page.getByLabel("Название")).toBeVisible();
 
+  // Health-check и базовые заголовки безопасности.
+  const health = await page.request.get("/api/health");
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toMatchObject({ ok: true, db: "ok" });
+  const home = await page.request.get("/");
+  expect(home.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(home.headers()["x-frame-options"]).toBe("DENY");
+  expect(home.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+
+  // Публичный API для будущего мобильного приложения.
+  const catalogResponse = await page.request.get("/api/v1/activities?category=board_games");
+  expect(catalogResponse.status()).toBe(200);
+  const catalog = (await catalogResponse.json()) as {
+    activities: Array<{ id: string; category: string; title: string }>;
+    cities: string[];
+    districts: string[];
+  };
+  expect(Array.isArray(catalog.activities)).toBe(true);
+  expect(catalog.activities.every((item) => item.category === "board_games")).toBe(true);
+  const first = catalog.activities[0];
+  if (first) {
+    const detailsResponse = await page.request.get(`/api/v1/activities/${first.id}`);
+    expect(detailsResponse.status()).toBe(200);
+    expect((await detailsResponse.json()).title).toBe(first.title);
+  }
+  const missing = await page.request.get("/api/v1/activities/does-not-exist");
+  expect(missing.status()).toBe(404);
+
   await context.close();
 });

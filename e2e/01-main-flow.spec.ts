@@ -82,12 +82,20 @@ test("основной сценарий: регистрация, создани�
   await pageA.getByRole("link", { name: "Все категории", exact: true }).click();
   await expect(pageA).not.toHaveURL(/category=/);
 
-  await pageA.getByLabel("Город").selectOption("Москва");
+  await pageA.getByRole("button", { name: /^Город/ }).click();
+  const cityDialog = pageA.getByRole("dialog", { name: "Выберите город" });
+  await expect(cityDialog).toBeVisible();
+  await cityDialog.getByRole("option", { name: "Москва", exact: true }).click();
   await expect(pageA).toHaveURL(/city=/);
+  await expect(cityDialog).toHaveCount(0);
   await expect(meetupCard).toBeVisible();
 
   const meetupDate = futureDate(3, "19:00").date;
-  await pageA.getByLabel("Дата").fill(meetupDate);
+  await pageA.getByRole("button", { name: /^Дата/ }).click();
+  const dateDialog = pageA.getByRole("dialog", { name: "Выберите дату" });
+  await expect(dateDialog).toBeVisible();
+  await dateDialog.getByLabel("Дата").fill(meetupDate);
+  await dateDialog.getByRole("button", { name: "Применить" }).click();
   await expect(pageA).toHaveURL(new RegExp(`date=${meetupDate}`));
   await expect(meetupCard).toBeVisible();
 

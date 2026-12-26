@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import { avatarDataUri, parseAvatarConfig } from "@/lib/avatar";
+import { avatarImageUrl, parseAvatarConfig } from "@/lib/avatar";
 import { cn, fallbackAvatarColor, getInitials } from "@/lib/utils";
 
 export interface AvatarProps {
@@ -36,11 +36,12 @@ export function Avatar({
     >
       {config ? (
         <img
-          src={avatarDataUri(config, seed ?? name)}
+          src={avatarImageUrl(config, seed ?? name)}
           alt=""
           width={size}
           height={size}
           loading="lazy"
+          decoding="async"
           draggable={false}
         />
       ) : (

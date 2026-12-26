@@ -15,7 +15,7 @@ export function SiteHeader({
   const displayName = user?.displayName.trim() || "Профиль";
   return (
     <header className="site-header">
-      <div className="container-page flex h-[68px] items-center justify-between gap-3">
+      <div className="container-page flex h-14 items-center justify-between gap-3 sm:h-[68px]">
         <Logo />
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Основная навигация">

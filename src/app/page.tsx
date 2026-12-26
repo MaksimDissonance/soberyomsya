@@ -32,30 +32,28 @@ export default async function HomePage({
         cityCount={catalog.cities.length}
       />
 
-      <section id="meetings" className="container-page mt-12 scroll-mt-24 sm:mt-16">
+      <section id="meetings" className="container-page mt-5 scroll-mt-24 sm:mt-7">
         {notice && (
-          <NoticeBanner tone={noticeCode === "logged-out" ? "info" : "success"} className="mb-5">
+          <NoticeBanner tone={noticeCode === "logged-out" ? "info" : "success"} className="mb-4">
             {notice}
           </NoticeBanner>
         )}
 
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-2.5 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-accent">Афиша</p>
-            <h2 className="mt-1.5 text-3xl font-extrabold text-ink sm:text-4xl">
+            <p className="hidden text-xs font-bold uppercase tracking-[0.16em] text-accent sm:block">
+              Афиша
+            </p>
+            <h2 className="text-[1.4rem] font-extrabold leading-tight text-ink sm:mt-0.5 sm:text-3xl">
               Ближайшие встречи и события
             </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
-              Выберите, чем хочется заняться, — а мы покажем, кто уже собирается. Или создайте своё
-              за пару минут.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/board-games" className="btn btn-outline hidden sm:inline-flex">
+            <Link href="/board-games" className="btn btn-outline btn-sm hidden sm:inline-flex">
               Настолки в Москве
             </Link>
-            <Link href="/activities/new" className="btn btn-dark hidden sm:inline-flex">
-              <Plus size={17} aria-hidden="true" />
+            <Link href="/activities/new" className="btn btn-dark btn-sm hidden sm:inline-flex">
+              <Plus size={16} aria-hidden="true" />
               Создать своё
             </Link>
           </div>
@@ -68,7 +66,7 @@ export default async function HomePage({
           districts={catalog.districts}
         />
 
-        <div className="mt-6">
+        <div className="mt-4">
           {catalog.totalUpcoming === 0 ? (
             <EmptyState
               icon={<CalendarX2 size={23} />}
