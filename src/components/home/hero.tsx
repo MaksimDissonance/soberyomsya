@@ -73,9 +73,7 @@ export function Hero({
         />
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 lg:gap-8">
           <div className="min-w-0 flex-1">
-            <span className="chip hidden sm:inline-flex">
-              Живые планы вместо бесконечного скролла
-            </span>
+            <span className="chip chip-accent">Живые планы вместо бесконечного скролла</span>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 sm:mt-2.5">
               <h1 className="text-[1.58rem] font-extrabold leading-[1.02] tracking-[-0.04em] text-ink sm:text-[2.35rem]">
                 Чем <span style={{ color: "var(--accent)" }}>займёмся?</span>
