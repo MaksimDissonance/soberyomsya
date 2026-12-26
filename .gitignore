@@ -44,6 +44,7 @@ yarn-error.log*
 # local data & test artifacts
 /data/
 /backups/
+/assets/demo-avatars/*.tmp
 /test-results/
 /playwright-report/
 /blob-report/

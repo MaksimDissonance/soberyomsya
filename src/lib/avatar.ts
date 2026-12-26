@@ -276,6 +276,11 @@ export function avatarImageUrl(config: AvatarConfig, seed = "soberyomsya"): stri
   return `/api/avatar?${params.toString()}`;
 }
 
+/** URL загруженного пользователем фото-аватара. */
+export function customAvatarUrl(filename: string): string {
+  return `/api/avatar-image/${encodeURIComponent(filename)}`;
+}
+
 export function avatarOptions<T extends string>(
   values: readonly T[],
   labels: Record<T, string>,

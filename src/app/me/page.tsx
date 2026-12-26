@@ -47,6 +47,7 @@ export default async function MePage({
               <Avatar
                 name={user.displayName}
                 avatarConfig={user.avatarConfig}
+                avatarImage={user.avatarImage}
                 seed={user.id}
                 size={88}
                 ring
@@ -180,6 +181,7 @@ export default async function MePage({
                   <Avatar
                     name={item.displayName}
                     avatarConfig={item.avatarConfig}
+                    avatarImage={item.avatarImage}
                     seed={item.id}
                     size={40}
                   />

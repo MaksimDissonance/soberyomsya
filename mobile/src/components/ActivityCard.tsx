@@ -53,7 +53,12 @@ export function ActivityCard({
           {participantsLabel(activity.participantsCount, activity.maxParticipants)}
         </Text>
         <View style={styles.organizer}>
-          <Avatar name={activity.organizer.displayName} seed={activity.organizer.id} size={22} />
+          <Avatar
+            name={activity.organizer.displayName}
+            seed={activity.organizer.id}
+            image={activity.organizer.avatarImage}
+            size={22}
+          />
           <Text style={styles.organizerName} numberOfLines={1}>
             {activity.organizer.displayName}
           </Text>

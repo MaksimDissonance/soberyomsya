@@ -158,4 +158,11 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX notifications_email_idx ON notifications(emailed_at, created_at);
     `,
   },
+  {
+    version: 3,
+    name: "custom uploaded user avatars",
+    sql: `
+      ALTER TABLE users ADD COLUMN avatar_image TEXT;
+    `,
+  },
 ];

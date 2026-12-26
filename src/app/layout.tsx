@@ -71,7 +71,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <MobileTabBar
             user={
               user
-                ? { displayName: user.displayName || "Профиль", avatarConfig: user.avatarConfig }
+                ? {
+                    displayName: user.displayName || "Профиль",
+                    avatarConfig: user.avatarConfig,
+                    avatarImage: user.avatarImage,
+                  }
                 : null
             }
           />

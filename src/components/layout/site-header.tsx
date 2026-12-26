@@ -101,6 +101,7 @@ export function SiteHeader({
                 <Avatar
                   name={displayName}
                   avatarConfig={user.avatarConfig}
+                  avatarImage={user.avatarImage}
                   seed={user.id}
                   size={30}
                 />
@@ -110,6 +111,7 @@ export function SiteHeader({
                 <Avatar
                   name={displayName}
                   avatarConfig={user.avatarConfig}
+                  avatarImage={user.avatarImage}
                   seed={user.id}
                   size={36}
                 />

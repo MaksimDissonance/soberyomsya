@@ -205,7 +205,7 @@ export function listAdminUsers(
   requireAdminActor(db, actorId);
   const rows = db
     .prepare(
-      `SELECT u.id, u.email, u.display_name, u.avatar_config, u.role, u.banned_at,
+      `SELECT u.id, u.email, u.display_name, u.avatar_config, u.avatar_image, u.role, u.banned_at,
               u.verified_organizer_at, u.created_at,
               (SELECT COUNT(*) FROM activities a WHERE a.organizer_id = u.id) AS activities_count,
               (SELECT COUNT(*) FROM reports r WHERE r.target_type = 'user' AND r.target_user_id = u.id) AS reports_against_count
@@ -217,6 +217,7 @@ export function listAdminUsers(
     email: string;
     display_name: string;
     avatar_config: string | null;
+    avatar_image: string | null;
     role: UserRole;
     banned_at: string | null;
     verified_organizer_at: string | null;
@@ -229,6 +230,7 @@ export function listAdminUsers(
     email: row.email,
     displayName: row.display_name,
     avatarConfig: row.avatar_config || null,
+    avatarImage: row.avatar_image || null,
     role: row.role,
     bannedAt: row.banned_at,
     verifiedOrganizerAt: row.verified_organizer_at,

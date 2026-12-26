@@ -15,6 +15,7 @@ import {
   getBlockedIdsFor,
   hasBlockedUserDirectly,
 } from "@/lib/social/blocks";
+import { deleteAvatarFile } from "./avatar-storage";
 
 export function updateProfile(
   db: Db,
@@ -98,6 +99,7 @@ export function getPublicProfile(
     displayName: target.display_name,
     bio: target.bio,
     avatarConfig: target.avatar_config || null,
+    avatarImage: target.avatar_image || null,
     createdAt: target.created_at,
     bannedAt: target.banned_at,
     role: target.role,
@@ -145,4 +147,5 @@ export async function deleteAccount(
     }
   }
   db.prepare("DELETE FROM users WHERE id = ?").run(actor.id);
+  if (actor.avatar_image) deleteAvatarFile(actor.avatar_image);
 }

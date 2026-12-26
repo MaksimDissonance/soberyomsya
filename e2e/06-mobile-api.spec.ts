@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("мобильный API: регистрация, профиль, афиша, участие и выход", async ({ request }) => {
@@ -34,6 +36,28 @@ test("мобильный API: регистрация, профиль, афиша
     displayName: "Мобильный Тест",
     bio: "Проверяю API для приложения.",
   });
+
+  // Загрузка фото-аватара через API и его раздача.
+  const imageBytes = fs.readFileSync(path.resolve("e2e/fixtures/avatar.png"));
+  response = await request.post("/api/v1/me/avatar", {
+    headers,
+    multipart: {
+      avatar: { name: "avatar.png", mimeType: "image/png", buffer: imageBytes },
+    },
+  });
+  expect(response.status()).toBe(200);
+  const avatar = (await response.json()) as { avatarImage: string };
+  expect(avatar.avatarImage).toMatch(/\.webp$/);
+  response = await request.get(`/api/avatar-image/${avatar.avatarImage}`);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("image/webp");
+  response = await request.get("/api/v1/me", { headers });
+  expect((await response.json()).user.avatarImage).toBe(avatar.avatarImage);
+  response = await request.delete("/api/v1/me/avatar", { headers });
+  expect(response.status()).toBe(200);
+  expect((await response.json()).avatarImage).toBeNull();
+  response = await request.get(`/api/avatar-image/${avatar.avatarImage}`);
+  expect(response.status()).toBe(404);
 
   // Неавторизованный вход в защищённые методы запрещён.
   response = await request.get("/api/v1/me");

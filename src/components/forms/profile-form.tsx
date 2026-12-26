@@ -10,12 +10,14 @@ export function ProfileForm({
   initialName,
   initialBio,
   initialAvatarConfig,
+  initialAvatarImage = null,
   next,
 }: {
   mode: "onboarding" | "edit";
   initialName: string;
   initialBio: string;
   initialAvatarConfig: string;
+  initialAvatarImage?: string | null;
   next: string;
 }) {
   const [state, action, pending] = useActionState(updateProfileAction, null);
@@ -28,7 +30,10 @@ export function ProfileForm({
         <NoticeBanner tone="error">{state.message}</NoticeBanner>
       )}
 
-      <AvatarPicker initialConfig={state?.values?.avatarConfig || initialAvatarConfig} />
+      <AvatarPicker
+        initialConfig={state?.values?.avatarConfig || initialAvatarConfig}
+        initialImage={initialAvatarImage}
+      />
 
       <div>
         <label htmlFor="profile-name" className="label">

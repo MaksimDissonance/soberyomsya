@@ -33,6 +33,7 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       DATABASE_PATH: dbPath,
+      UPLOAD_DIR: path.resolve(process.cwd(), "data", "e2e-uploads"),
       APP_TIMEZONE: "Europe/Moscow",
       APP_URL: baseURL,
       ADMIN_EMAILS: "admin@e2e.test",

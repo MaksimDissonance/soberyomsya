@@ -120,7 +120,7 @@ export function listBlockedUsers(db: Db, actorId: string | null | undefined): Bl
   const actor = requireCompleteActor(db, actorId);
   const rows = db
     .prepare(
-      `SELECT u.id, u.display_name, u.avatar_config, ub.created_at AS blocked_at
+      `SELECT u.id, u.display_name, u.avatar_config, u.avatar_image, ub.created_at AS blocked_at
        FROM user_blocks ub
        JOIN users u ON u.id = ub.blocked_id
        WHERE ub.blocker_id = ?
@@ -130,12 +130,14 @@ export function listBlockedUsers(db: Db, actorId: string | null | undefined): Bl
     id: string;
     display_name: string;
     avatar_config: string | null;
+    avatar_image: string | null;
     blocked_at: string;
   }>;
   return rows.map((row) => ({
     id: row.id,
     displayName: row.display_name,
     avatarConfig: row.avatar_config || null,
+    avatarImage: row.avatar_image || null,
     blockedAt: row.blocked_at,
   }));
 }

@@ -44,6 +44,7 @@ export default async function AdminUsersPage() {
                 <Avatar
                   name={user.displayName || "Пользователь"}
                   avatarConfig={user.avatarConfig}
+                  avatarImage={user.avatarImage}
                   seed={user.id}
                   size={46}
                 />

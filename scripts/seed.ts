@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { loadEnvFile } from "node:process";
 
 if (process.env.NODE_ENV === "production") {
@@ -19,6 +20,7 @@ for (const envFile of [".env.local", ".env"]) {
 import { getDb } from "../src/lib/db";
 import { signUp } from "../src/lib/auth/service";
 import { updateProfile } from "../src/lib/users/service";
+import { clearDemoAvatarFiles, installDemoAvatar } from "../src/lib/users/avatar-storage";
 import { cancelActivity, createActivity, joinActivity } from "../src/lib/activities/service";
 import { sendMessage } from "../src/lib/chat/service";
 import {
@@ -131,6 +133,7 @@ async function main(): Promise<void> {
 
   const users: Record<string, string> = {};
   const ids: string[] = [];
+  clearDemoAvatarFiles();
   for (const profile of demoProfiles) {
     const account = getDemoAccount(profile.key);
     if (!account) throw new Error(`Не найден демо-аккаунт с ключом ${profile.key}`);
@@ -147,6 +150,10 @@ async function main(): Promise<void> {
     );
     if (profile.admin) {
       db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(created.userId);
+    }
+    const demoAvatarPath = path.resolve("assets", "demo-avatars", `${profile.key}.webp`);
+    if (existsSync(demoAvatarPath)) {
+      installDemoAvatar(db, created.userId, profile.key, readFileSync(demoAvatarPath));
     }
     users[profile.key] = created.userId;
     ids.push(created.userId);

@@ -15,3 +15,17 @@ for (const suffix of ["", "-wal", "-shm"]) {
     if (error?.code !== "ENOENT") throw error;
   }
 }
+
+function removeDirRecursive(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const target = path.join(dir, entry.name);
+    if (entry.isDirectory()) removeDirRecursive(target);
+    else fs.unlinkSync(target);
+  }
+  fs.rmdirSync(dir);
+}
+
+const uploadsDir = path.join(dataDir, "e2e-uploads");
+removeDirRecursive(uploadsDir);
+console.log("Очищена папка тестовых загрузок: data/e2e-uploads");

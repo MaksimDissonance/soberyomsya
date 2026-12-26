@@ -4,6 +4,7 @@ export interface PublicUser {
   id: string;
   displayName: string;
   avatarConfig: string | null;
+  avatarImage?: string | null;
 }
 
 export interface CurrentUser extends PublicUser {

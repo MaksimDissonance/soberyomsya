@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Shuffle } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ImagePlus, Shuffle, Trash2 } from "lucide-react";
+import { removeAvatarAction, uploadAvatarAction } from "@/app/actions/profile";
 import {
   AVATAR_CLOTHES_COLOR_LABELS,
   AVATAR_CLOTHING_LABELS,
@@ -19,21 +21,39 @@ import {
   SKIN_COLOR_OPTIONS,
   TOP_OPTIONS,
   avatarDataUri,
+  customAvatarUrl,
   parseAvatarConfig,
   serializeAvatarConfig,
   type AvatarConfig,
 } from "@/lib/avatar";
 
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const ALLOWED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 function randomOf<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)]!;
 }
 
-export function AvatarPicker({ initialConfig }: { initialConfig: string }) {
+export function AvatarPicker({
+  initialConfig,
+  initialImage = null,
+}: {
+  initialConfig: string;
+  initialImage?: string | null;
+}) {
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [config, setConfig] = useState<AvatarConfig>(
     () => parseAvatarConfig(initialConfig) ?? DEFAULT_AVATAR_CONFIG,
   );
+  const [uploadedImage, setUploadedImage] = useState<string | null>(initialImage);
+  const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const serialized = serializeAvatarConfig(config);
-  const preview = useMemo(() => avatarDataUri(config, "preview"), [config]);
+  const generatedPreview = useMemo(() => avatarDataUri(config, "preview"), [config]);
+  const preview = uploadedImage ? customAvatarUrl(uploadedImage) : generatedPreview;
 
   const update = <K extends keyof AvatarConfig>(key: K, value: AvatarConfig[K]) => {
     setConfig((previous) => ({ ...previous, [key]: value }));
@@ -52,10 +72,67 @@ export function AvatarPicker({ initialConfig }: { initialConfig: string }) {
     });
   };
 
+  const openFileDialog = () => {
+    setUploadError(null);
+    setUploadNotice(null);
+    fileInputRef.current?.click();
+  };
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadError(null);
+    setUploadNotice(null);
+    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+      setUploadError("Можно загрузить только JPG, PNG или WebP.");
+      return;
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      setUploadError("Фото слишком большое. Максимум 5 МБ.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.set("avatar", file);
+      const result = await uploadAvatarAction(formData);
+      if (result.ok && result.avatarImage) {
+        setUploadedImage(result.avatarImage);
+        setUploadNotice(result.message ?? "Фото обновлено.");
+        router.refresh();
+      } else {
+        setUploadError(result.message ?? "Не удалось загрузить фото.");
+      }
+    } catch {
+      setUploadError("Не удалось загрузить фото. Попробуйте ещё раз.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemove = async () => {
+    setUploadError(null);
+    setUploadNotice(null);
+    setRemoving(true);
+    try {
+      const result = await removeAvatarAction();
+      if (result.ok) {
+        setUploadedImage(null);
+        setUploadNotice("Фото удалено — вернули иллюстрированный аватар.");
+        router.refresh();
+      } else {
+        setUploadError(result.message ?? "Не удалось удалить фото.");
+      }
+    } catch {
+      setUploadError("Не удалось удалить фото. Попробуйте ещё раз.");
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <input type="hidden" name="avatarConfig" value={serialized} />
-      <div className="grid gap-5 sm:grid-cols-[190px_minmax(0,1fr)] sm:items-start">
+      <div className="grid gap-5 sm:grid-cols-[210px_minmax(0,1fr)] sm:items-start">
         <div
           className="flex flex-col items-center gap-3 rounded-[var(--radius-card)] border p-4"
           style={{ borderColor: "var(--border)", background: "var(--hero-bg)" }}
@@ -77,13 +154,87 @@ export function AvatarPicker({ initialConfig }: { initialConfig: string }) {
           <p className="text-center text-xs font-semibold text-muted">
             Так вас увидят в профиле и чате
           </p>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            aria-label="Загрузить фото аватара"
+            disabled={uploading || removing}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              void handleFile(file);
+            }}
+          />
+
+          {uploadedImage ? (
+            <div className="flex w-full flex-col gap-2">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm btn-block"
+                onClick={openFileDialog}
+                disabled={uploading || removing}
+              >
+                <ImagePlus size={15} aria-hidden="true" />
+                {uploading ? "Загружаем…" : "Заменить фото"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm btn-block"
+                onClick={() => void handleRemove()}
+                disabled={uploading || removing}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                {removing ? "Удаляем…" : "Удалить фото"}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm btn-block"
+              onClick={openFileDialog}
+              disabled={uploading || removing}
+            >
+              <ImagePlus size={15} aria-hidden="true" />
+              {uploading ? "Загружаем…" : "Загрузить фото"}
+            </button>
+          )}
           <button type="button" className="btn btn-outline btn-sm" onClick={randomize}>
             <Shuffle size={14} aria-hidden="true" />
             Случайный вариант
           </button>
+          <p className="hint text-center">
+            JPG, PNG или WebP до 5 МБ. Фото обрежется в квадрат 512×512, лишние метаданные
+            удаляются.
+          </p>
+          {uploadError && (
+            <p className="field-error text-center" role="alert">
+              {uploadError}
+            </p>
+          )}
+          {uploadNotice && (
+            <p
+              className="text-center text-xs font-semibold"
+              role="status"
+              style={{ color: "var(--success-ink)" }}
+            >
+              {uploadNotice}
+            </p>
+          )}
         </div>
 
         <div className="space-y-4">
+          {uploadedImage && (
+            <div
+              className="rounded-[var(--radius-control)] border p-3 text-xs leading-relaxed text-muted"
+              style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+            >
+              Сейчас показывается загруженное фото. Иллюстрированный вариант ниже сохранится в
+              профиле и появится, если удалить фото.
+            </div>
+          )}
           <div>
             <p className="label" id="avatar-skin-label">
               Тон кожи

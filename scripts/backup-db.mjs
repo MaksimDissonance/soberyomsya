@@ -31,4 +31,41 @@ for (const old of copies.slice(14)) {
   fs.unlinkSync(path.join(backupDir, old));
 }
 
+function copyDirRecursive(source, target) {
+  fs.mkdirSync(target, { recursive: true });
+  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+    const from = path.join(source, entry.name);
+    const to = path.join(target, entry.name);
+    if (entry.isDirectory()) copyDirRecursive(from, to);
+    else fs.copyFileSync(from, to);
+  }
+}
+
+function removeDirRecursive(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const target = path.join(dir, entry.name);
+    if (entry.isDirectory()) removeDirRecursive(target);
+    else fs.unlinkSync(target);
+  }
+  fs.rmdirSync(dir);
+}
+
+// Загруженные аватары лежат файлами вне SQLite — копируем их вместе с базой.
+const uploadsDir = path.resolve(process.env.UPLOAD_DIR?.trim() || "./data/uploads");
+let uploadsBackupPath = null;
+if (fs.existsSync(uploadsDir)) {
+  uploadsBackupPath = path.join(backupDir, `uploads-${stamp}`);
+  copyDirRecursive(uploadsDir, uploadsBackupPath);
+  const uploadCopies = fs
+    .readdirSync(backupDir)
+    .filter((name) => /^uploads-/.test(name))
+    .sort()
+    .reverse();
+  for (const old of uploadCopies.slice(14)) {
+    removeDirRecursive(path.join(backupDir, old));
+  }
+}
+
 console.log(`Резервная копия создана: ${targetPath}`);
+if (uploadsBackupPath) console.log(`Копия загрузок создана: ${uploadsBackupPath}`);

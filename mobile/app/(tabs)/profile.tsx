@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { api, ApiError } from "../../src/api";
 import { useAuth } from "../../src/auth";
 import { Avatar } from "../../src/components/Avatar";
@@ -16,6 +17,8 @@ export default function ProfileScreen() {
   const [bio, setBio] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   if (loading) {
     return (
@@ -78,6 +81,57 @@ export default function ProfileScreen() {
     }
   };
 
+  const pickAvatar = async () => {
+    if (!token || avatarBusy) return;
+    setAvatarError(null);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setAvatarError("Разрешите доступ к фото в настройках телефона.");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      if (!asset) return;
+
+      setAvatarBusy(true);
+      const mimeType = asset.mimeType ?? "image/jpeg";
+      const extension = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : "jpg";
+      const formData = new FormData();
+      formData.append("avatar", {
+        uri: asset.uri,
+        name: asset.fileName ?? `avatar.${extension}`,
+        type: mimeType,
+      } as unknown as Blob);
+      const resultData = await api.uploadAvatar(token, formData);
+      setUser({ ...user, avatarImage: resultData.avatarImage });
+    } catch (err) {
+      setAvatarError(err instanceof ApiError ? err.message : "Не удалось загрузить фото.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const removeAvatarPhoto = async () => {
+    if (!token || avatarBusy) return;
+    setAvatarBusy(true);
+    setAvatarError(null);
+    try {
+      await api.removeAvatar(token);
+      setUser({ ...user, avatarImage: null });
+    } catch (err) {
+      setAvatarError(err instanceof ApiError ? err.message : "Не удалось удалить фото.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
   if (needsOnboarding || editing) {
     return (
       <SafeAreaView style={styles.screen} edges={["top"]}>
@@ -128,7 +182,7 @@ export default function ProfileScreen() {
         <Text style={styles.title}>Профиль</Text>
         <Card style={{ gap: 12 }}>
           <View style={styles.profileRow}>
-            <Avatar name={user.displayName} seed={user.id} size={64} />
+            <Avatar name={user.displayName} seed={user.id} image={user.avatarImage} size={64} />
             <View style={{ flex: 1, gap: 3 }}>
               <View style={styles.nameRow}>
                 <Text style={styles.name}>{user.displayName}</Text>
@@ -139,6 +193,30 @@ export default function ProfileScreen() {
           </View>
           <Text style={styles.body}>
             {user.bio || "Пока без рассказа о себе. Добавьте пару слов — людям проще решиться на встречу с вами."}
+          </Text>
+          <Button
+            title={
+              avatarBusy
+                ? "Подождите…"
+                : user.avatarImage
+                  ? "Заменить фото профиля"
+                  : "Загрузить фото профиля"
+            }
+            variant="outline"
+            onPress={() => void pickAvatar()}
+            loading={avatarBusy}
+          />
+          {user.avatarImage ? (
+            <Button
+              title="Удалить фото"
+              variant="ghost"
+              onPress={() => void removeAvatarPhoto()}
+              disabled={avatarBusy}
+            />
+          ) : null}
+          {avatarError ? <Text style={styles.error}>{avatarError}</Text> : null}
+          <Text style={styles.body}>
+            Фото обрежется в квадрат 512×512. JPG, PNG или WebP до 5 МБ.
           </Text>
           <View style={styles.actionsRow}>
             <Button title="Редактировать" variant="outline" onPress={startEditing} style={{ flex: 1 }} />

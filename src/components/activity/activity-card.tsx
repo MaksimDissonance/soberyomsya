@@ -113,6 +113,7 @@ export function ActivityCard({
             <Avatar
               name={activity.organizer.displayName}
               avatarConfig={activity.organizer.avatarConfig}
+              avatarImage={activity.organizer.avatarImage}
               seed={activity.organizer.id}
               size={22}
             />

@@ -13,6 +13,7 @@ export interface PublicUser {
   id: string;
   displayName: string;
   avatarConfig: string | null;
+  avatarImage: string | null;
 }
 
 export interface CurrentUser extends PublicUser {
@@ -130,6 +131,7 @@ export interface ReportableUserProfile {
   displayName: string;
   bio: string;
   avatarConfig: string | null;
+  avatarImage: string | null;
   createdAt: string;
   bannedAt: string | null;
   role: UserRole;
@@ -186,6 +188,7 @@ export interface AdminUserItem {
   email: string;
   displayName: string;
   avatarConfig: string | null;
+  avatarImage: string | null;
   role: UserRole;
   bannedAt: string | null;
   verifiedOrganizerAt: string | null;

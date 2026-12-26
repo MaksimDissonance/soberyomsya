@@ -44,6 +44,7 @@ function ChatMessageItem({
           <Avatar
             name={message.author.displayName}
             avatarConfig={message.author.avatarConfig}
+            avatarImage={message.author.avatarImage}
             seed={message.author.id}
             size={30}
           />

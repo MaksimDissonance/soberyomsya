@@ -68,6 +68,7 @@ export interface ActivityRow {
 interface ActivityWithOrganizerRow extends ActivityRow {
   organizer_display_name: string;
   organizer_avatar_config: string | null;
+  organizer_avatar_image: string | null;
   organizer_banned_at: string | null;
   organizer_verified_at: string | null;
 }
@@ -81,6 +82,7 @@ interface ParticipantRow extends PublicUserRow {
 
 const ACTIVITY_SELECT = `
   SELECT a.*, u.display_name AS organizer_display_name, u.avatar_config AS organizer_avatar_config,
+         u.avatar_image AS organizer_avatar_image,
          u.banned_at AS organizer_banned_at, u.verified_organizer_at AS organizer_verified_at
   FROM activities a
   JOIN users u ON u.id = a.organizer_id
@@ -107,7 +109,7 @@ function getParticipantRows(db: Db, activityIds: string[], organizerId?: string)
   if (organizerId) params.push(organizerId);
   return db
     .prepare(
-      `SELECT p.activity_id, p.user_id, p.joined_at, p.attended, u.display_name, u.avatar_config
+      `SELECT p.activity_id, p.user_id, p.joined_at, p.attended, u.display_name, u.avatar_config, u.avatar_image
        FROM participants p
        JOIN users u ON u.id = p.user_id
        WHERE p.activity_id IN (${placeholders})
@@ -200,12 +202,14 @@ export function hydrateActivityCards(
         id: row.organizer_id,
         display_name: row.organizer_display_name,
         avatar_config: row.organizer_avatar_config,
+        avatar_image: row.organizer_avatar_image,
       }),
       participantsPreview: visibleParticipants.slice(0, 3).map((participant) =>
         toPublicUser({
           id: participant.user_id,
           display_name: participant.display_name,
           avatar_config: participant.avatar_config,
+          avatar_image: participant.avatar_image,
         }),
       ),
       status: effectiveStatus(row, nowIso),
@@ -323,6 +327,7 @@ export function getActivityDetails(
     id: participant.user_id,
     displayName: participant.display_name,
     avatarConfig: participant.avatar_config || null,
+    avatarImage: participant.avatar_image || null,
     isOrganizer: participant.user_id === row.organizer_id,
     joinedAt: participant.joined_at,
     attended:
@@ -402,6 +407,7 @@ export function getActivityDetails(
       id: row.organizer_id,
       display_name: row.organizer_display_name,
       avatar_config: row.organizer_avatar_config,
+      avatar_image: row.organizer_avatar_image,
     }),
     organizerStats: getOrganizerStats(db, row.organizer_id, now),
     availability: getActivityAvailability(

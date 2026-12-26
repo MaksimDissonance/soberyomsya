@@ -29,6 +29,7 @@ interface MessageRow {
   author_id: string;
   author_name: string;
   author_avatar: string | null;
+  author_avatar_image: string | null;
 }
 
 const BLOCK_FILTER = `
@@ -80,6 +81,7 @@ function toMessageView(row: MessageRow, now: Date): ChatMessageView {
       id: row.author_id,
       displayName: row.author_name,
       avatarConfig: row.author_avatar || null,
+      avatarImage: row.author_avatar_image || null,
     },
   };
 }
@@ -107,7 +109,8 @@ export function listRecentMessages(
     .prepare(
       `SELECT * FROM (
          SELECT m.id, m.activity_id, m.body, m.created_at,
-                u.id AS author_id, u.display_name AS author_name, u.avatar_config AS author_avatar
+                u.id AS author_id, u.display_name AS author_name, u.avatar_config AS author_avatar,
+                u.avatar_image AS author_avatar_image
          FROM messages m
          JOIN users u ON u.id = m.user_id
          WHERE m.activity_id = ? AND ${BLOCK_FILTER}
@@ -132,7 +135,8 @@ export function listMessagesAfter(
   const rows = db
     .prepare(
       `SELECT m.id, m.activity_id, m.body, m.created_at,
-              u.id AS author_id, u.display_name AS author_name, u.avatar_config AS author_avatar
+              u.id AS author_id, u.display_name AS author_name, u.avatar_config AS author_avatar,
+              u.avatar_image AS author_avatar_image
        FROM messages m
        JOIN users u ON u.id = m.user_id
        WHERE m.activity_id = ? AND m.id > ? AND ${BLOCK_FILTER}
@@ -200,6 +204,7 @@ export function sendMessage(
       id: insertedAuthor.id,
       displayName: insertedAuthor.display_name,
       avatarConfig: insertedAuthor.avatar_config || null,
+      avatarImage: insertedAuthor.avatar_image || null,
     },
   };
 }

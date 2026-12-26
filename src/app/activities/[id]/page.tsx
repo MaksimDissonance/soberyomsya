@@ -221,6 +221,7 @@ export default async function ActivityPage({
                 <Avatar
                   name={details.organizer.displayName}
                   avatarConfig={details.organizer.avatarConfig}
+                  avatarImage={details.organizer.avatarImage}
                   seed={details.organizer.id}
                   size={36}
                 />
@@ -299,6 +300,7 @@ export default async function ActivityPage({
                     <Avatar
                       name={participant.displayName}
                       avatarConfig={participant.avatarConfig}
+                      avatarImage={participant.avatarImage}
                       seed={participant.id}
                       size={36}
                     />

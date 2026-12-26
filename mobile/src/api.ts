@@ -46,8 +46,9 @@ export const API_BASE_URL = resolveApiBaseUrl();
 async function request<T>(
   path: string,
   options: {
-    method?: "GET" | "POST" | "PATCH";
+    method?: "GET" | "POST" | "PATCH" | "DELETE";
     body?: unknown;
+    formData?: FormData;
     token?: string | null;
     signal?: AbortSignal;
   } = {},
@@ -56,16 +57,17 @@ async function request<T>(
   const timer = setTimeout(() => controller.abort(), 15000);
   const onAbort = () => controller.abort();
   options.signal?.addEventListener("abort", onAbort);
+  const hasJsonBody = options.body !== undefined && !options.formData;
 
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? "GET",
       headers: {
         Accept: "application/json",
-        ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(hasJsonBody ? { "Content-Type": "application/json" } : {}),
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.formData ?? (hasJsonBody ? JSON.stringify(options.body) : undefined),
       signal: controller.signal,
     });
     const data = (await response.json().catch(() => null)) as
@@ -156,6 +158,21 @@ export const api = {
 
   getMyActivities(token: string): Promise<MyActivitiesResponse> {
     return request<MyActivitiesResponse>("/api/v1/me/activities", { token });
+  },
+
+  uploadAvatar(token: string, formData: FormData): Promise<{ avatarImage: string }> {
+    return request<{ avatarImage: string }>("/api/v1/me/avatar", {
+      method: "POST",
+      token,
+      formData,
+    });
+  },
+
+  removeAvatar(token: string): Promise<{ avatarImage: null }> {
+    return request<{ avatarImage: null }>("/api/v1/me/avatar", {
+      method: "DELETE",
+      token,
+    });
   },
 
   activityAction(

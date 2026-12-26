@@ -1,5 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
-import { colors } from "../theme";
+import { Image, StyleSheet, Text, View } from "react-native";
+import { API_BASE_URL } from "../api";
 
 const BACKGROUNDS = ["#2563EB", "#7C3AED", "#DB2777", "#EA580C", "#059669", "#0891B2"];
 
@@ -20,21 +20,33 @@ function colorFor(seed: string): string {
 export function Avatar({
   name,
   seed,
+  image,
   size = 36,
 }: {
   name: string;
   seed?: string;
+  image?: string | null;
   size?: number;
 }) {
   const label = name.trim() || "Гость";
+  const rounded = { width: size, height: size, borderRadius: size / 2 };
+
+  if (image) {
+    return (
+      <Image
+        source={{ uri: `${API_BASE_URL}/api/avatar-image/${encodeURIComponent(image)}` }}
+        style={[styles.image, rounded]}
+        accessibilityIgnoresInvertColors
+      />
+    );
+  }
+
   return (
     <View
       style={[
         styles.avatar,
+        rounded,
         {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
           backgroundColor: colorFor(seed ?? label),
         },
       ]}
@@ -52,11 +64,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexShrink: 0,
   },
+  image: {
+    backgroundColor: "#E4E7EC",
+    flexShrink: 0,
+  },
   text: {
     color: "#FFFFFF",
     fontWeight: "700",
-  },
-  fallback: {
-    color: colors.ink,
   },
 });

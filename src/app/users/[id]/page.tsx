@@ -65,6 +65,7 @@ export default async function UserProfilePage({
             <Avatar
               name={profile.displayName || "Пользователь"}
               avatarConfig={profile.avatarConfig}
+              avatarImage={profile.avatarImage}
               seed={profile.id}
               size={96}
               ring

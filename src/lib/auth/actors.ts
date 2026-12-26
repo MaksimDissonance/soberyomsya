@@ -10,6 +10,7 @@ export interface ActorRow {
   display_name: string;
   bio: string;
   avatar_config: string;
+  avatar_image: string | null;
   role: UserRole;
   banned_at: string | null;
   verified_organizer_at?: string | null;
@@ -20,6 +21,7 @@ export interface PublicUserRow {
   id: string;
   display_name: string;
   avatar_config: string;
+  avatar_image?: string | null;
 }
 
 export function getActorById(db: Db, id: string): ActorRow | undefined {
@@ -58,6 +60,7 @@ export function toCurrentUser(actor: ActorRow): CurrentUser {
     displayName: actor.display_name,
     bio: actor.bio,
     avatarConfig: actor.avatar_config || null,
+    avatarImage: actor.avatar_image || null,
     role: actor.role,
   };
 }
@@ -66,10 +69,12 @@ export function toPublicUser(row: {
   id: string;
   display_name: string;
   avatar_config: string | null;
+  avatar_image?: string | null;
 }): PublicUser {
   return {
     id: row.id,
     displayName: row.display_name,
     avatarConfig: row.avatar_config || null,
+    avatarImage: row.avatar_image || null,
   };
 }

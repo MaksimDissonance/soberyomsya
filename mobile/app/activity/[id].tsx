@@ -271,7 +271,12 @@ export default function ActivityScreen() {
         <Card style={{ gap: 10 }}>
           <Text style={styles.sectionTitle}>Организатор</Text>
           <View style={styles.organizerRow}>
-            <Avatar name={details.organizer.displayName} seed={details.organizer.id} size={44} />
+            <Avatar
+              name={details.organizer.displayName}
+              seed={details.organizer.id}
+              image={details.organizer.avatarImage}
+              size={44}
+            />
             <View style={{ flex: 1 }}>
               <Text style={styles.organizerName}>{details.organizer.displayName}</Text>
               <Text style={styles.organizerMeta}>
@@ -290,7 +295,12 @@ export default function ActivityScreen() {
               <View style={styles.participants}>
                 {details.participants.slice(0, 8).map((participant) => (
                   <View key={participant.id} style={styles.participant}>
-                    <Avatar name={participant.displayName} seed={participant.id} size={30} />
+                    <Avatar
+                      name={participant.displayName}
+                      seed={participant.id}
+                      image={participant.avatarImage}
+                      size={30}
+                    />
                   </View>
                 ))}
               </View>

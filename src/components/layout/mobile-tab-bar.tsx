@@ -18,7 +18,7 @@ const HIDDEN_PREFIXES = [
 export function MobileTabBar({
   user,
 }: {
-  user: { displayName: string; avatarConfig: string | null } | null;
+  user: { displayName: string; avatarConfig: string | null; avatarImage?: string | null } | null;
 }) {
   const pathname = usePathname();
   if (HIDDEN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {

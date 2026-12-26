@@ -24,8 +24,9 @@ export default async function WelcomePage({
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-accent">Шаг 2 из 2</p>
         <h1 className="mt-2 text-3xl font-extrabold text-ink sm:text-4xl">Как вас показать другим?</h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
-          Выберите имя, пару слов о себе и иллюстрированный аватар. Так участникам будет проще
-          понять, кто вы, и решиться на встречу.
+          Выберите имя, пару слов о себе и аватар: можно загрузить своё фото или собрать
+          иллюстрированный вариант. Так участникам будет проще понять, кто вы, и решиться на
+          встречу.
         </p>
       </div>
       <div className="card p-5 sm:p-7">
@@ -34,6 +35,7 @@ export default async function WelcomePage({
           initialName={user.displayName}
           initialBio={user.bio}
           initialAvatarConfig={user.avatarConfig ?? ""}
+          initialAvatarImage={user.avatarImage}
           next={next}
         />
       </div>

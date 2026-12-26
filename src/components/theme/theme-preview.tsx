@@ -13,16 +13,19 @@ const ANNA: PublicUser = {
   id: "demo-anna",
   displayName: "Аня",
   avatarConfig: demoAvatar({ top: "bob", hairColor: "a55728", clothesColor: "5199e4" }),
+  avatarImage: null,
 };
 const BORIS: PublicUser = {
   id: "demo-boris",
   displayName: "Борис",
   avatarConfig: demoAvatar({ top: "shortFlat", hairColor: "2c1b18", facialHair: "beardMedium", skinColor: "d08b5b" }),
+  avatarImage: null,
 };
 const CAROL: PublicUser = {
   id: "demo-carol",
   displayName: "Каролина",
   avatarConfig: demoAvatar({ top: "longButNotTooLong", hairColor: "d6b370", glasses: "round", skinColor: "ffdbb4", clothing: "collarAndSweater" }),
+  avatarImage: null,
 };
 
 const DEMO_CARD: ActivityCardData = {
@@ -89,6 +92,7 @@ export function ThemePreview({ themeId }: { themeId: ThemeId }) {
             <Avatar
               name={BORIS.displayName}
               avatarConfig={BORIS.avatarConfig}
+              avatarImage={BORIS.avatarImage}
               seed={BORIS.id}
               size={26}
             />

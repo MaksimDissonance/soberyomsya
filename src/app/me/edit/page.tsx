@@ -28,6 +28,7 @@ export default async function EditProfilePage() {
           initialName={user.displayName}
           initialBio={user.bio}
           initialAvatarConfig={user.avatarConfig ?? ""}
+          initialAvatarImage={user.avatarImage}
           next="/me?notice=profile-updated"
         />
       </div>

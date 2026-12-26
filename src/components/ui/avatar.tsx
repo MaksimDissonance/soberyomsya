@@ -1,10 +1,11 @@
 /* eslint-disable @next/next/no-img-element */
-import { avatarImageUrl, parseAvatarConfig } from "@/lib/avatar";
+import { avatarImageUrl, customAvatarUrl, parseAvatarConfig } from "@/lib/avatar";
 import { cn, fallbackAvatarColor, getInitials } from "@/lib/utils";
 
 export interface AvatarProps {
   name: string;
   avatarConfig?: string | null;
+  avatarImage?: string | null;
   seed?: string;
   size?: number;
   className?: string;
@@ -14,6 +15,7 @@ export interface AvatarProps {
 export function Avatar({
   name,
   avatarConfig,
+  avatarImage,
   seed,
   size = 40,
   className,
@@ -21,7 +23,9 @@ export function Avatar({
 }: AvatarProps) {
   const config = parseAvatarConfig(avatarConfig);
   const initials = getInitials(name);
-  const background = config ? "var(--surface-2)" : fallbackAvatarColor(seed ?? (name || "guest"));
+  const hasCustomImage = Boolean(avatarImage);
+  const background =
+    hasCustomImage || config ? "var(--surface-2)" : fallbackAvatarColor(seed ?? (name || "guest"));
   return (
     <span
       className={cn("avatar", ring && "avatar-ring", className)}
@@ -34,7 +38,17 @@ export function Avatar({
       title={name}
       aria-hidden="true"
     >
-      {config ? (
+      {hasCustomImage ? (
+        <img
+          src={customAvatarUrl(avatarImage!)}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+        />
+      ) : config ? (
         <img
           src={avatarImageUrl(config, seed ?? name)}
           alt=""
@@ -57,7 +71,12 @@ export function AvatarStack({
   size = 28,
   className,
 }: {
-  users: Array<{ id: string; displayName: string; avatarConfig: string | null }>;
+  users: Array<{
+    id: string;
+    displayName: string;
+    avatarConfig: string | null;
+    avatarImage?: string | null;
+  }>;
   total: number;
   size?: number;
   className?: string;
@@ -75,6 +94,7 @@ export function AvatarStack({
           <Avatar
             name={user.displayName}
             avatarConfig={user.avatarConfig}
+            avatarImage={user.avatarImage}
             seed={user.id}
             size={size}
           />
