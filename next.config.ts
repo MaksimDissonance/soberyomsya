@@ -7,7 +7,13 @@ import type { NextConfig } from "next";
  * origin-ы только из списка allowedDevOrigins, иначе блокирует HMR и чанки.
  */
 function getAllowedDevOrigins(): string[] {
-  const origins = new Set<string>(["*.trycloudflare.com", "*.loca.lt", "*.local"]);
+  const origins = new Set<string>([
+    "localhost",
+    "127.0.0.1",
+    "*.trycloudflare.com",
+    "*.loca.lt",
+    "*.local",
+  ]);
   for (const entries of Object.values(os.networkInterfaces())) {
     for (const entry of entries ?? []) {
       if (entry.family === "IPv4" && !entry.internal) {

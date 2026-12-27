@@ -1,3 +1,4 @@
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -26,7 +27,28 @@ function getLanAddresses() {
   return lan.length > 0 ? lan : unique;
 }
 
-function isPortFree(port) {
+function isPortOpen(host, port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    let settled = false;
+    const finish = (open) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(open);
+    };
+    socket.setTimeout(400);
+    socket.once("connect", () => finish(true));
+    socket.once("timeout", () => finish(false));
+    socket.once("error", () => finish(false));
+  });
+}
+
+async function isPortFree(port) {
+  // Проверяем и IPv4, и IPv6: на Windows другой сервер может занять только ::1/::,
+  // и тогда localhost в браузере откроет чужое приложение вместо нашего.
+  if (await isPortOpen("127.0.0.1", port)) return false;
+  if (await isPortOpen("::1", port)) return false;
   return new Promise((resolve) => {
     const server = net.createServer();
     server.once("error", () => resolve(false));
@@ -44,15 +66,35 @@ async function pickPort() {
   throw new Error("Нет свободного порта в диапазоне 3000–3010. Освободи порт или задай PORT=...");
 }
 
+function openInBrowser(url) {
+  let command = "xdg-open";
+  let args = [url];
+  if (process.platform === "win32") {
+    command = "cmd";
+    args = ["/c", "start", "", url];
+  } else if (process.platform === "darwin") {
+    command = "open";
+  }
+  try {
+    const child = spawn(command, args, { detached: true, stdio: "ignore" });
+    child.on("error", () => undefined);
+    child.unref();
+  } catch {
+    // Если браузер не открылся, адрес всё равно напечатан в консоли.
+  }
+}
+
 const port = await pickPort();
 const addresses = getLanAddresses();
+const localUrl = `http://127.0.0.1:${port}`;
 const urls = addresses.map((ip) => `http://${ip}:${port}`);
+const shouldOpenBrowser = process.env.OPEN_BROWSER === "1" || process.argv.includes("--open");
 
 console.log("");
 console.log("──────────────────────────────────────────────────────────────");
-console.log("  Соберёмся · запуск для проверки на телефоне");
+console.log("  Соберёмся · запуск для проверки на компьютере и телефоне");
 console.log("──────────────────────────────────────────────────────────────");
-console.log(`  На компьютере:  http://localhost:${port}`);
+console.log(`  На компьютере:  ${localUrl}`);
 if (urls.length > 0) {
   console.log("  На телефоне (тот же Wi-Fi):");
   for (const url of urls) console.log(`    ${url}`);
@@ -78,6 +120,33 @@ const child = spawn(
   [nextBin, "dev", "--hostname", "0.0.0.0", "--port", String(port)],
   { stdio: "inherit", env: process.env },
 );
+
+if (shouldOpenBrowser) {
+  let attempts = 0;
+  const tryOpen = () => {
+    if (attempts >= 120) return;
+    attempts += 1;
+    let settled = false;
+    const retry = () => {
+      if (settled) return;
+      settled = true;
+      setTimeout(tryOpen, 500);
+    };
+    const request = http.get(`${localUrl}/api/health`, (response) => {
+      response.resume();
+      if (settled) return;
+      if (response.statusCode === 200) {
+        settled = true;
+        openInBrowser(localUrl);
+      } else {
+        retry();
+      }
+    });
+    request.once("error", retry);
+    request.setTimeout(800, () => request.destroy(new Error("timeout")));
+  };
+  setTimeout(tryOpen, 500);
+}
 
 child.on("exit", (code, signal) => {
   if (signal) process.kill(process.pid, signal);
