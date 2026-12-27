@@ -39,6 +39,7 @@ import {
   DEMO_ACCOUNTS,
   DEMO_PASSWORD,
   LEGACY_DEMO_EMAILS,
+  REMOVED_DEMO_EMAILS,
   getDemoAccount,
 } from "../src/lib/demo";
 
@@ -56,7 +57,11 @@ function clock(now: Date, days: number, time: string): string {
 async function main(): Promise<void> {
   const db = getDb();
   const now = new Date();
-  const emailsToRemove = [...LEGACY_DEMO_EMAILS, ...DEMO_ACCOUNTS.map((account) => account.email)];
+  const emailsToRemove = [
+    ...LEGACY_DEMO_EMAILS,
+    ...REMOVED_DEMO_EMAILS,
+    ...DEMO_ACCOUNTS.map((account) => account.email),
+  ];
 
   const removeDemo = db.prepare(
     `DELETE FROM users WHERE email IN (${emailsToRemove.map(() => "?").join(", ")})`,
@@ -105,30 +110,6 @@ async function main(): Promise<void> {
         skinColor: "d08b5b",
       },
     },
-    {
-      key: "carol",
-      bio: "Фотографирую город, рисую скетчи и ищу компанию для прогулок и выставок.",
-      avatar: {
-        top: "longButNotTooLong",
-        hairColor: "d6b370",
-        glasses: "round",
-        clothing: "shirtCrewNeck",
-        clothesColor: "a7ffc4",
-        skinColor: "ffdbb4",
-      },
-    },
-    {
-      key: "dmitry",
-      bio: "Учу английский, хожу на выставки и не против настолок по выходным.",
-      avatar: {
-        top: "theCaesar",
-        hairColor: "724133",
-        facialHair: "moustacheFancy",
-        clothing: "shirtCrewNeck",
-        clothesColor: "65c9ff",
-        skinColor: "edb98a",
-      },
-    },
   ];
 
   const users: Record<string, string> = {};
@@ -161,8 +142,6 @@ async function main(): Promise<void> {
 
   const anna = users.anna!;
   const boris = users.boris!;
-  const carol = users.carol!;
-  const dmitry = users.dmitry!;
 
   // Анна — проверенный организатор в демо-данных, чтобы показать бейдж и статистику.
   db.prepare("UPDATE users SET verified_organizer_at = ? WHERE id = ?").run(
@@ -239,7 +218,6 @@ async function main(): Promise<void> {
     "19:00",
   );
   joinActivity(db, boris, boardGames, now);
-  joinActivity(db, carol, boardGames, now);
   sendMessage(
     db,
     anna,
@@ -256,22 +234,15 @@ async function main(): Promise<void> {
   );
   sendMessage(
     db,
-    carol,
-    boardGames,
-    "Я новичок, но очень хочу попробовать :) Можно без опыта?",
-    new Date(now.getTime() + 120_000),
-  );
-  sendMessage(
-    db,
     anna,
     boardGames,
-    "Конечно! Всё объясним на месте. Просто приходите с хорошим настроением.",
-    new Date(now.getTime() + 180_000),
+    "Супер! Начнём с простых партий, а дальше по настроению. Новичкам всё объясним.",
+    new Date(now.getTime() + 120_000),
   );
 
   // 2. Прогулка.
   const walk = meetup(
-    carol,
+    boris,
     {
       title: "Утренняя прогулка по ВДНХ с кофе",
       description:
@@ -285,10 +256,9 @@ async function main(): Promise<void> {
     "11:00",
   );
   joinActivity(db, anna, walk, now);
-  joinActivity(db, dmitry, walk, now);
   sendMessage(
     db,
-    carol,
+    boris,
     walk,
     "Если будет дождь — перенесём, но прогноз пока хороший. Я буду с пленочным фотоаппаратом.",
     now,
@@ -320,7 +290,7 @@ async function main(): Promise<void> {
 
   // 4. Творчество.
   const sketches = meetup(
-    carol,
+    anna,
     {
       title: "Скетчи в кафе: рисуем людей и кофе",
       description:
@@ -333,18 +303,17 @@ async function main(): Promise<void> {
     5,
     "18:30",
   );
-  joinActivity(db, dmitry, sketches, now);
-  joinActivity(db, anna, sketches, now);
+  joinActivity(db, boris, sketches, now);
   sendMessage(
     db,
-    dmitry,
+    boris,
     sketches,
     "Я рисую почти с нуля, но очень хочу попробовать. Возьму простой карандаш и блокнот.",
     now,
   );
   sendMessage(
     db,
-    carol,
+    anna,
     sketches,
     "Идеально! Начнём с быстрых набросков по 2 минуты, это совсем не страшно.",
     new Date(now.getTime() + 60_000),
@@ -352,7 +321,7 @@ async function main(): Promise<void> {
 
   // 5. Полная встреча: разговорный английский.
   const english = meetup(
-    dmitry,
+    boris,
     {
       title: "Разговорный английский за кофе",
       description:
@@ -366,7 +335,7 @@ async function main(): Promise<void> {
     "19:00",
   );
   joinActivity(db, anna, english, now);
-  sendMessage(db, dmitry, english, "Speaking only! Тема встречи — планы на выходные.", now);
+  sendMessage(db, boris, english, "Speaking only! Тема встречи — планы на выходные.", now);
 
   // 6. Встреча в музее.
   const gallery = meetup(
@@ -383,7 +352,7 @@ async function main(): Promise<void> {
     9,
     "12:00",
   );
-  joinActivity(db, carol, gallery, now);
+  joinActivity(db, boris, gallery, now);
 
   // 7. Событие: выставка.
   const avantGarde = event(
@@ -401,8 +370,6 @@ async function main(): Promise<void> {
     "18:00",
   );
   joinActivity(db, boris, avantGarde, now);
-  joinActivity(db, carol, avantGarde, now);
-  joinActivity(db, dmitry, avantGarde, now);
   sendMessage(
     db,
     anna,
@@ -414,7 +381,7 @@ async function main(): Promise<void> {
 
   // 8. Событие: лекция.
   const lecture = event(
-    dmitry,
+    boris,
     {
       title: "Лекция «Как читать современное искусство»",
       description:
@@ -427,11 +394,11 @@ async function main(): Promise<void> {
     7,
     "19:30",
   );
-  joinActivity(db, carol, lecture, now);
+  joinActivity(db, anna, lecture, now);
 
   // 9. Событие в другом городе.
   event(
-    carol,
+    boris,
     {
       title: "Маркет локальной керамики «Руки»",
       description:
@@ -474,9 +441,9 @@ async function main(): Promise<void> {
   for (const account of DEMO_ACCOUNTS) {
     console.log(`  ${account.label}: ${account.email} / ${DEMO_PASSWORD}`);
   }
-  console.log("Создано: 5 пользователей, 10 встреч и событий (включая отменённую).");
+  console.log("Создано: 3 пользователя (1 администратор и 2 пользователя), 10 встреч и событий (включая отменённую).");
   console.log("База данных: " + (process.env.DATABASE_PATH || "./data/app.db"));
-  console.log("Запуск: npm run dev → http://localhost:3000");
+  console.log("Запуск: run.bat → http://127.0.0.1:3000 (или следующий свободный порт)");
   console.log("В dev-режиме на странице входа также есть кнопки быстрого демо-входа.");
 }
 

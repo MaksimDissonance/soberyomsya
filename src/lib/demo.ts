@@ -1,5 +1,5 @@
 /**
- * Демонстрационные аккаунты для локального запуска.
+ * Демонстрационные аккаунты для локального запуска: один администратор и два пользователя.
  * Пароль у всех один; e-mail используют зарезервированный домен example.com.
  */
 export const DEMO_PASSWORD = "demo12345";
@@ -12,35 +12,21 @@ export const DEMO_ACCOUNTS = [
     email: "admin@example.com",
     label: "Администратор",
     personName: "Админ Соберёмся",
-    hint: "Жалобы, бан и темы",
+    hint: "Жалобы, пользователи и проверка организаторов",
   },
   {
     key: "anna",
     email: "anna@example.com",
     label: "Аня Орлова",
     personName: "Аня Орлова",
-    hint: "Настолки и выставки",
+    hint: "Пользователь: настолки, прогулки, выставки",
   },
   {
     key: "boris",
     email: "boris@example.com",
     label: "Борис Ким",
     personName: "Борис Ким",
-    hint: "Встречи и пробежки",
-  },
-  {
-    key: "carol",
-    email: "carol@example.com",
-    label: "Каролина Ветрова",
-    personName: "Каролина Ветрова",
-    hint: "Прогулки и события",
-  },
-  {
-    key: "dmitry",
-    email: "dmitry@example.com",
-    label: "Дмитрий Соколов",
-    personName: "Дмитрий Соколов",
-    hint: "Лекции и выставки",
+    hint: "Пользователь: пробежки, лекции, встречи",
   },
 ] as const;
 
@@ -55,3 +41,6 @@ export function getDemoAccount(key: string | null | undefined): DemoAccount | nu
 export const LEGACY_DEMO_EMAILS: string[] = ["admin", "anna", "boris", "carol", "dmitry"].map(
   (name) => `${name}${LEGACY_DEMO_DOMAIN}`,
 );
+
+/** Удалённые из набора демо-аккаунты, которые seed подчищает в существующей базе. */
+export const REMOVED_DEMO_EMAILS = ["carol@example.com", "dmitry@example.com"];

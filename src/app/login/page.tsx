@@ -80,7 +80,7 @@ export default async function LoginPage({
             </NoticeBanner>
           )}
 
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid gap-2">
             {DEMO_ACCOUNTS.map((account) => (
               <form key={account.key} action={demoSignInAction}>
                 <input type="hidden" name="demoKey" value={account.key} />
