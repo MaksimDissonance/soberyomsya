@@ -374,14 +374,55 @@ export default async function ActivityPage({
 
             <div className="mt-4">
               {isParticipantWithChat && user ? (
-                <ChatPanel
-                  activityId={details.id}
-                  currentUserId={user.id}
-                  initialMessages={messages}
-                  initialReadOnlyReason={
-                    details.isCancelled ? "cancelled" : details.viewer.canPost ? null : "blocked"
-                  }
-                />
+                <div className="space-y-3">
+                  {user.role === "admin" && (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-dashed p-3"
+                      style={{ borderColor: "var(--border)" }}
+                    >
+                      <p className="text-sm leading-relaxed text-muted">
+                        Вы администратор: чат можно модерировать в админке
+                        {details.isChatClosed ? " — сейчас чат закрыт." : "."}
+                      </p>
+                      <Link
+                        href={`/admin/chats/${details.id}`}
+                        className="btn btn-dark btn-sm shrink-0"
+                      >
+                        Модерация чата
+                      </Link>
+                    </div>
+                  )}
+                  <ChatPanel
+                    activityId={details.id}
+                    currentUserId={user.id}
+                    initialMessages={messages}
+                    initialReadOnlyReason={
+                      details.isCancelled
+                        ? "cancelled"
+                        : details.isChatClosed
+                          ? "closed"
+                          : details.viewer.canPost
+                            ? null
+                            : "blocked"
+                    }
+                  />
+                </div>
+              ) : user?.role === "admin" ? (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-dashed p-4"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <p className="text-sm leading-relaxed text-muted">
+                    Вы администратор: обсуждение можно читать и модерировать в админке
+                    {details.isChatClosed ? " — сейчас чат закрыт." : "."}
+                  </p>
+                  <Link
+                    href={`/admin/chats/${details.id}`}
+                    className="btn btn-dark btn-sm shrink-0"
+                  >
+                    Открыть чат в админке
+                  </Link>
+                </div>
               ) : details.isHidden ? (
                 <p className="text-sm leading-relaxed text-muted">
                   Обсуждение скрытой активности недоступно.

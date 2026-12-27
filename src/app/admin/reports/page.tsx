@@ -163,7 +163,7 @@ export default async function AdminReportsPage({
                         Организатор: {report.target.organizerName} · старт{" "}
                         {formatShortDate(report.target.startsAt)}
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         {report.target.hiddenAt && (
                           <span className="badge badge-neutral">Скрыто из афиши</span>
                         )}
@@ -173,6 +173,12 @@ export default async function AdminReportsPage({
                         {report.target.organizerBannedAt && (
                           <span className="badge badge-danger">Организатор забанен</span>
                         )}
+                        <Link
+                          href={`/admin/chats/${report.target.id}`}
+                          className="text-xs font-semibold text-accent no-underline hover:underline"
+                        >
+                          Чат и модерация
+                        </Link>
                       </div>
                     </>
                   ) : (

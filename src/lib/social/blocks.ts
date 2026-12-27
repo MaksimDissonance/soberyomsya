@@ -2,6 +2,7 @@ import type { Db } from "@/lib/db";
 import type { BlockedUserItem } from "@/lib/types";
 import { AppError } from "@/lib/errors";
 import { requireCompleteActor, getActorById } from "@/lib/auth/actors";
+import { logAudit } from "@/lib/audit/service";
 
 export function isBlockedBetween(db: Db, userId: string, otherUserId: string): boolean {
   if (userId === otherUserId) return false;
@@ -102,18 +103,37 @@ export function blockUser(
   db.prepare(
     "INSERT INTO user_blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)",
   ).run(actor.id, target.id, now.toISOString());
+  logAudit(db, {
+    actorId: actor.id,
+    action: "user.block",
+    targetType: "user",
+    targetId: target.id,
+    summary: `${actor.display_name || actor.email} заблокировал(а) пользователя ${target.display_name || target.email}`,
+    now,
+  });
 }
 
 export function unblockUser(
   db: Db,
   actorId: string | null | undefined,
   targetUserId: string,
+  now: Date = new Date(),
 ): void {
   const actor = requireCompleteActor(db, actorId);
-  db.prepare("DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?").run(
-    actor.id,
-    targetUserId,
-  );
+  const target = getActorById(db, targetUserId);
+  const result = db
+    .prepare("DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?")
+    .run(actor.id, targetUserId);
+  if (result.changes > 0) {
+    logAudit(db, {
+      actorId: actor.id,
+      action: "user.unblock",
+      targetType: "user",
+      targetId: targetUserId,
+      summary: `${actor.display_name || actor.email} разблокировал(а) пользователя ${target?.display_name || target?.email || targetUserId}`,
+      now,
+    });
+  }
 }
 
 export function listBlockedUsers(db: Db, actorId: string | null | undefined): BlockedUserItem[] {

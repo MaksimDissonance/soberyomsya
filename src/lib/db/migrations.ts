@@ -165,4 +165,26 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE users ADD COLUMN avatar_image TEXT;
     `,
   },
+  {
+    version: 4,
+    name: "admin chat moderation and audit log",
+    sql: `
+      ALTER TABLE activities ADD COLUMN chat_closed_at TEXT;
+      ALTER TABLE activities ADD COLUMN chat_closed_by TEXT;
+
+      CREATE TABLE audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        actor_id TEXT,
+        actor_name TEXT NOT NULL DEFAULT '',
+        actor_email TEXT NOT NULL DEFAULT '',
+        action TEXT NOT NULL,
+        target_type TEXT NOT NULL DEFAULT '',
+        target_id TEXT NOT NULL DEFAULT '',
+        summary TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX audit_logs_created_idx ON audit_logs(created_at DESC, id DESC);
+      CREATE INDEX audit_logs_action_idx ON audit_logs(action, created_at DESC);
+    `,
+  },
 ];

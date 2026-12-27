@@ -38,6 +38,7 @@ import {
 } from "@/lib/social/blocks";
 import { insertNotification } from "@/lib/notifications/service";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { logAudit } from "@/lib/audit/service";
 import { getActivityAvailability } from "./availability";
 
 export const MAX_ACTIVE_ACTIVITIES_PER_USER = 10;
@@ -60,6 +61,8 @@ export interface ActivityRow {
   cancel_reason: string;
   cancelled_at: string | null;
   hidden_at: string | null;
+  chat_closed_at: string | null;
+  chat_closed_by: string | null;
   reminder_24_sent_at: string | null;
   reminder_2_sent_at: string | null;
   created_at: string;
@@ -425,6 +428,8 @@ export function getActivityDetails(
     status,
     isCancelled: status === "cancelled",
     isFinished: status === "finished",
+    isChatClosed: Boolean(row.chat_closed_at),
+    chatClosedAt: row.chat_closed_at,
     isHidden: Boolean(row.hidden_at),
     organizerBanned,
     participantsCount: participants.length,
@@ -438,7 +443,12 @@ export function getActivityDetails(
       canCancel: canManage,
       canTransfer: Boolean(canManage && rawCount > 1),
       canPost: Boolean(
-        isParticipant && active && !row.hidden_at && !organizerBanned && !blockWithParticipant,
+        isParticipant &&
+          active &&
+          !row.hidden_at &&
+          !organizerBanned &&
+          !row.chat_closed_at &&
+          !blockWithParticipant,
       ),
       canMarkAttendance,
       isBlockedByViewer: Boolean(
@@ -513,6 +523,14 @@ export function createActivity(
     db.prepare(
       "INSERT INTO participants (activity_id, user_id, joined_at) VALUES (?, ?, ?)",
     ).run(id, actor.id, nowIso);
+    logAudit(db, {
+      actorId: actor.id,
+      action: "activity.create",
+      targetType: "activity",
+      targetId: id,
+      summary: `${input.kind === "meetup" ? "Создана встреча" : "Добавлено событие"} «${input.title}»`,
+      now,
+    });
   });
   apply.immediate();
   return id;
@@ -577,6 +595,14 @@ export function joinActivity(
       },
       now,
     );
+    logAudit(db, {
+      actorId: actor.id,
+      action: "activity.join",
+      targetType: "activity",
+      targetId: activityId,
+      summary: `${actor.display_name || actor.email} ${row.kind === "meetup" ? "присоединился(ась) к встрече" : "идёт на событие"} «${row.title}»`,
+      now,
+    });
   });
   apply.immediate();
 }
@@ -632,6 +658,14 @@ export function leaveActivity(
       },
       now,
     );
+    logAudit(db, {
+      actorId: actor.id,
+      action: "activity.leave",
+      targetType: "activity",
+      targetId: activityId,
+      summary: `${actor.display_name || actor.email} ${row.kind === "meetup" ? "вышел(ла) из встречи" : "вышел(ла) из события"} «${row.title}»`,
+      now,
+    });
   });
   apply.immediate();
 }
@@ -712,6 +746,14 @@ export function transferOrganizerAndLeave(
       },
       now,
     );
+    logAudit(db, {
+      actorId: actor.id,
+      action: "activity.transfer",
+      targetType: "activity",
+      targetId: activityId,
+      summary: `${actor.display_name || actor.email} передал(а) роль организатора в «${row.title}»`,
+      now,
+    });
   });
   apply.immediate();
 }
@@ -761,6 +803,14 @@ export function cancelActivity(
         now,
       );
     }
+    logAudit(db, {
+      actorId: actor.id,
+      action: "activity.cancel",
+      targetType: "activity",
+      targetId: activityId,
+      summary: `${actor.display_name || actor.email} ${row.kind === "meetup" ? "отменил(а) встречу" : "отменил(а) событие"} «${row.title}»`,
+      now,
+    });
   });
   apply.immediate();
 }
@@ -801,6 +851,14 @@ export function markAttendance(
     for (const participant of others) {
       update.run(attended.has(participant.user_id) ? 1 : 0, nowIso, activityId, participant.user_id);
     }
+    logAudit(db, {
+      actorId: actor.id,
+      action: "activity.attendance",
+      targetType: "activity",
+      targetId: activityId,
+      summary: `${actor.display_name || actor.email} отметил(а) явку в «${row.title}»: ${attended.size} из ${others.length}`,
+      now,
+    });
     return { total: others.length, attended: attended.size };
   });
   return apply.immediate();

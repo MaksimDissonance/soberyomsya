@@ -16,6 +16,7 @@ import {
   hasBlockedUserDirectly,
 } from "@/lib/social/blocks";
 import { deleteAvatarFile } from "./avatar-storage";
+import { logAudit } from "@/lib/audit/service";
 
 export function updateProfile(
   db: Db,
@@ -146,6 +147,15 @@ export async function deleteAccount(
       );
     }
   }
+  logAudit(db, {
+    actorId: actor.id,
+    actorName: actor.display_name,
+    actorEmail: actor.email,
+    action: "auth.delete_account",
+    targetType: "user",
+    targetId: actor.id,
+    summary: `Удалён аккаунт ${actor.email}`,
+  });
   db.prepare("DELETE FROM users WHERE id = ?").run(actor.id);
   if (actor.avatar_image) deleteAvatarFile(actor.avatar_image);
 }

@@ -6,6 +6,7 @@ import {
   REMINDER_SECOND_HOURS,
 } from "@/lib/activities/availability";
 import { insertNotification } from "@/lib/notifications/service";
+import { logAudit } from "@/lib/audit/service";
 import { appUrl, isSmtpConfigured, sendEmail } from "@/lib/mail";
 import { formatCardDate, getAppTimezone } from "@/lib/time";
 
@@ -147,6 +148,13 @@ export async function runActivityJobs(
           now,
         );
       }
+      logAudit(db, {
+        action: "activity.auto_cancel",
+        targetType: "activity",
+        targetId: row.id,
+        summary: `Автоотмена встречи «${row.title}»: набралось ${row.participants_count} из минимума ${minimum}`,
+        now,
+      });
       autoCancelled += 1;
     }
 

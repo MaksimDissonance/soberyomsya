@@ -36,7 +36,7 @@ export default defineConfig({
       UPLOAD_DIR: path.resolve(process.cwd(), "data", "e2e-uploads"),
       APP_TIMEZONE: "Europe/Moscow",
       APP_URL: baseURL,
-      ADMIN_EMAILS: "admin@e2e.test",
+      ADMIN_EMAILS: "admin@e2e.test,moderator@e2e.test",
       SMTP_HOST: "",
       SMTP_FROM: "",
       NEXT_TELEMETRY_DISABLED: "1",

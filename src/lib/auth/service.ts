@@ -16,6 +16,7 @@ import { generateToken, hashToken } from "./tokens";
 import { isAdminEmail } from "./admin-emails";
 import { getActorById, toCurrentUser, type ActorRow } from "./actors";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { logAudit } from "@/lib/audit/service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -77,6 +78,15 @@ export async function signUp(
   }
 
   const session = createSession(db, userId, now);
+  logAudit(db, {
+    actorId: userId,
+    actorEmail: email,
+    action: "auth.register",
+    targetType: "user",
+    targetId: userId,
+    summary: `Зарегистрирован аккаунт ${email}`,
+    now,
+  });
   return { userId, ...session };
 }
 
@@ -114,6 +124,14 @@ export async function signIn(
 
   db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now.toISOString());
   const session = createSession(db, actor.id, now);
+  logAudit(db, {
+    actorId: actor.id,
+    action: "auth.login",
+    targetType: "user",
+    targetId: actor.id,
+    summary: `Вход в аккаунт ${actor.email}`,
+    now,
+  });
   return { ...session, user: toCurrentUser(actor) };
 }
 
@@ -145,7 +163,20 @@ export function getSessionUser(
 
 export function destroySessionByToken(db: Db, token: string | null | undefined): void {
   if (!token) return;
-  db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
+  const tokenHash = hashToken(token);
+  const session = db
+    .prepare("SELECT user_id FROM sessions WHERE token_hash = ?")
+    .get(tokenHash) as { user_id: string } | undefined;
+  db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
+  if (session) {
+    logAudit(db, {
+      actorId: session.user_id,
+      action: "auth.logout",
+      targetType: "user",
+      targetId: session.user_id,
+      summary: "Выход из аккаунта",
+    });
+  }
 }
 
 export function requestPasswordReset(
@@ -220,6 +251,14 @@ export async function resetPassword(
     db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").run(actor.id);
     db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, actor.id);
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(actor.id);
+    logAudit(db, {
+      actorId: actor.id,
+      action: "auth.password_reset",
+      targetType: "user",
+      targetId: actor.id,
+      summary: `Пароль изменён по ссылке сброса (${actor.email})`,
+      now,
+    });
   });
   apply();
   return { userId: actor.id };

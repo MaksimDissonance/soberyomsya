@@ -5,11 +5,18 @@ import type {
   ReportTargetType,
   UserRole,
 } from "@/lib/constants";
-import type { AdminReportItem, AdminUserItem } from "@/lib/types";
+import type {
+  AdminActivityItem,
+  AdminDashboardStats,
+  AdminReportItem,
+  AdminUserItem,
+} from "@/lib/types";
 import { AppError } from "@/lib/errors";
 import { validationError } from "@/lib/forms";
 import { getActorById, requireAdminActor } from "@/lib/auth/actors";
 import { reportStatusSchema } from "@/lib/validation";
+import { logAudit } from "@/lib/audit/service";
+import { REPORT_STATUS_LABELS } from "@/lib/constants";
 
 interface AdminReportRow {
   id: string;
@@ -122,8 +129,9 @@ export function adminSetReportStatus(
   actorId: string | null | undefined,
   reportId: string,
   rawStatus: string,
+  now: Date = new Date(),
 ): ReportStatus {
-  requireAdminActor(db, actorId);
+  const admin = requireAdminActor(db, actorId);
   const parsed = reportStatusSchema.safeParse(rawStatus);
   if (!parsed.success) {
     throw validationError({
@@ -135,6 +143,14 @@ export function adminSetReportStatus(
     | undefined;
   if (!existing) throw new AppError("NOT_FOUND", "Жалоба не найдена.");
   db.prepare("UPDATE reports SET status = ? WHERE id = ?").run(parsed.data, reportId);
+  logAudit(db, {
+    actorId: admin.id,
+    action: "admin.report_status",
+    targetType: "report",
+    targetId: reportId,
+    summary: `Жалоба #${reportId.slice(0, 8)}: статус «${REPORT_STATUS_LABELS[parsed.data]}»`,
+    now,
+  });
   return parsed.data;
 }
 
@@ -144,10 +160,10 @@ export function adminHideActivity(
   activityId: string,
   now: Date = new Date(),
 ): void {
-  requireAdminActor(db, actorId);
+  const admin = requireAdminActor(db, actorId);
   const existing = db
-    .prepare("SELECT id, hidden_at FROM activities WHERE id = ?")
-    .get(activityId) as { id: string; hidden_at: string | null } | undefined;
+    .prepare("SELECT id, title, hidden_at FROM activities WHERE id = ?")
+    .get(activityId) as { id: string; title: string; hidden_at: string | null } | undefined;
   if (!existing) throw new AppError("NOT_FOUND", "Встреча или событие не найдены.");
   if (existing.hidden_at) return;
 
@@ -158,8 +174,39 @@ export function adminHideActivity(
       `UPDATE reports SET status = 'reviewed'
        WHERE target_type = 'activity' AND target_activity_id = ? AND status = 'new'`,
     ).run(activityId);
+    logAudit(db, {
+      actorId: admin.id,
+      action: "admin.activity_hide",
+      targetType: "activity",
+      targetId: activityId,
+      summary: `Скрыта из афиши активность «${existing.title}»`,
+      now,
+    });
   });
   apply.immediate();
+}
+
+export function adminUnhideActivity(
+  db: Db,
+  actorId: string | null | undefined,
+  activityId: string,
+  now: Date = new Date(),
+): void {
+  const admin = requireAdminActor(db, actorId);
+  const existing = db
+    .prepare("SELECT id, title, hidden_at FROM activities WHERE id = ?")
+    .get(activityId) as { id: string; title: string; hidden_at: string | null } | undefined;
+  if (!existing) throw new AppError("NOT_FOUND", "Встреча или событие не найдены.");
+  if (!existing.hidden_at) return;
+  db.prepare("UPDATE activities SET hidden_at = NULL WHERE id = ?").run(activityId);
+  logAudit(db, {
+    actorId: admin.id,
+    action: "admin.activity_unhide",
+    targetType: "activity",
+    targetId: activityId,
+    summary: `Возвращена в афишу активность «${existing.title}»`,
+    now,
+  });
 }
 
 export function adminSetUserBanned(
@@ -180,6 +227,7 @@ export function adminSetUserBanned(
   }
 
   const nowIso = now.toISOString();
+  const wasBanned = Boolean(target.banned_at);
   const apply = db.transaction(() => {
     if (banned) {
       if (!target.banned_at) {
@@ -191,8 +239,26 @@ export function adminSetUserBanned(
         `UPDATE reports SET status = 'reviewed'
          WHERE target_type = 'user' AND target_user_id = ? AND status = 'new'`,
       ).run(target.id);
+      if (!wasBanned) {
+        logAudit(db, {
+          actorId: admin.id,
+          action: "admin.user_ban",
+          targetType: "user",
+          targetId: target.id,
+          summary: `Заблокирован пользователь ${target.display_name || target.email} (${target.email})`,
+          now,
+        });
+      }
     } else if (target.banned_at) {
       db.prepare("UPDATE users SET banned_at = NULL WHERE id = ?").run(target.id);
+      logAudit(db, {
+        actorId: admin.id,
+        action: "admin.user_unban",
+        targetType: "user",
+        targetId: target.id,
+        summary: `Разблокирован пользователь ${target.display_name || target.email} (${target.email})`,
+        now,
+      });
     }
   });
   apply.immediate();
@@ -247,7 +313,7 @@ export function adminSetOrganizerVerified(
   verified: boolean,
   now: Date = new Date(),
 ): void {
-  requireAdminActor(db, actorId);
+  const admin = requireAdminActor(db, actorId);
   const target = getActorById(db, targetUserId);
   if (!target) throw new AppError("NOT_FOUND", "Пользователь не найден.");
   if (target.banned_at && verified) {
@@ -257,4 +323,202 @@ export function adminSetOrganizerVerified(
     verified ? now.toISOString() : null,
     target.id,
   );
+  logAudit(db, {
+    actorId: admin.id,
+    action: verified ? "admin.verify_organizer" : "admin.unverify_organizer",
+    targetType: "user",
+    targetId: target.id,
+    summary: `${verified ? "Подтверждён" : "Снята проверка"} организатор ${target.display_name || target.email}`,
+    now,
+  });
+}
+
+export function adminRevokeUserSessions(
+  db: Db,
+  actorId: string | null | undefined,
+  targetUserId: string,
+  now: Date = new Date(),
+): number {
+  const admin = requireAdminActor(db, actorId);
+  const target = getActorById(db, targetUserId);
+  if (!target) throw new AppError("NOT_FOUND", "Пользователь не найден.");
+  const apply = db.transaction(() => {
+    const result = db.prepare("DELETE FROM sessions WHERE user_id = ?").run(target.id);
+    db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").run(target.id);
+    logAudit(db, {
+      actorId: admin.id,
+      action: "admin.sessions_revoke",
+      targetType: "user",
+      targetId: target.id,
+      summary: `Завершены все сессии пользователя ${target.display_name || target.email} (${result.changes})`,
+      now,
+    });
+    return result.changes;
+  });
+  return apply.immediate();
+}
+
+export function adminSetChatClosed(
+  db: Db,
+  actorId: string | null | undefined,
+  activityId: string,
+  closed: boolean,
+  now: Date = new Date(),
+): void {
+  const admin = requireAdminActor(db, actorId);
+  const existing = db
+    .prepare("SELECT id, title, chat_closed_at FROM activities WHERE id = ?")
+    .get(activityId) as
+    | { id: string; title: string; chat_closed_at: string | null }
+    | undefined;
+  if (!existing) throw new AppError("NOT_FOUND", "Встреча или событие не найдены.");
+  if (closed && existing.chat_closed_at) return;
+  if (!closed && !existing.chat_closed_at) return;
+  const nowIso = now.toISOString();
+  const apply = db.transaction(() => {
+    db.prepare("UPDATE activities SET chat_closed_at = ?, chat_closed_by = ? WHERE id = ?").run(
+      closed ? nowIso : null,
+      closed ? admin.id : null,
+      activityId,
+    );
+    logAudit(db, {
+      actorId: admin.id,
+      action: closed ? "admin.chat_close" : "admin.chat_open",
+      targetType: "activity",
+      targetId: activityId,
+      summary: `${closed ? "Закрыт чат" : "Открыт чат"} в «${existing.title}»`,
+      now,
+    });
+  });
+  apply.immediate();
+}
+
+function mapAdminActivityRow(row: AdminActivityRow): AdminActivityItem {
+  return {
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    category: row.category,
+    startsAt: row.starts_at,
+    city: row.city,
+    place: row.place,
+    status: row.status,
+    hiddenAt: row.hidden_at,
+    chatClosedAt: row.chat_closed_at,
+    createdAt: row.created_at,
+    organizer: {
+      id: row.organizer_id,
+      displayName: row.organizer_name,
+      email: row.organizer_email,
+      bannedAt: row.organizer_banned_at,
+    },
+    participantsCount: row.participants_count,
+    messagesCount: row.messages_count,
+    lastMessageAt: row.last_message_at,
+  };
+}
+
+interface AdminActivityRow {
+  id: string;
+  kind: "meetup" | "event";
+  title: string;
+  category: AdminActivityItem["category"];
+  starts_at: string;
+  city: string;
+  place: string;
+  status: "active" | "cancelled";
+  hidden_at: string | null;
+  chat_closed_at: string | null;
+  created_at: string;
+  organizer_id: string;
+  organizer_name: string;
+  organizer_email: string;
+  organizer_banned_at: string | null;
+  participants_count: number;
+  messages_count: number;
+  last_message_at: string | null;
+}
+
+const ADMIN_ACTIVITY_SELECT = `
+  SELECT a.id, a.kind, a.title, a.category, a.starts_at, a.city, a.place, a.status,
+         a.hidden_at, a.chat_closed_at, a.created_at,
+         u.id AS organizer_id, u.display_name AS organizer_name, u.email AS organizer_email,
+         u.banned_at AS organizer_banned_at,
+         (SELECT COUNT(*) FROM participants p WHERE p.activity_id = a.id) AS participants_count,
+         (SELECT COUNT(*) FROM messages m WHERE m.activity_id = a.id) AS messages_count,
+         (SELECT MAX(m.created_at) FROM messages m WHERE m.activity_id = a.id) AS last_message_at
+  FROM activities a
+  JOIN users u ON u.id = a.organizer_id
+`;
+
+export function listAdminActivities(
+  db: Db,
+  actorId: string | null | undefined,
+  query?: string | null,
+): AdminActivityItem[] {
+  requireAdminActor(db, actorId);
+  const search = query?.trim();
+  if (search) {
+    const like = `%${search}%`;
+    const rows = db
+      .prepare(
+        `${ADMIN_ACTIVITY_SELECT}
+         WHERE a.title LIKE ? OR u.display_name LIKE ? OR u.email LIKE ?
+         ORDER BY COALESCE(last_message_at, a.created_at) DESC, a.starts_at DESC`,
+      )
+      .all(like, like, like) as AdminActivityRow[];
+    return rows.map(mapAdminActivityRow);
+  }
+  const rows = db
+    .prepare(
+      `${ADMIN_ACTIVITY_SELECT}
+       ORDER BY COALESCE(last_message_at, a.created_at) DESC, a.starts_at DESC`,
+    )
+    .all() as AdminActivityRow[];
+  return rows.map(mapAdminActivityRow);
+}
+
+export function getAdminActivity(
+  db: Db,
+  actorId: string | null | undefined,
+  activityId: string,
+): AdminActivityItem | null {
+  requireAdminActor(db, actorId);
+  const row = db.prepare(`${ADMIN_ACTIVITY_SELECT} WHERE a.id = ?`).get(activityId) as
+    | AdminActivityRow
+    | undefined;
+  return row ? mapAdminActivityRow(row) : null;
+}
+
+export function getAdminDashboardStats(
+  db: Db,
+  actorId: string | null | undefined,
+  now: Date = new Date(),
+): AdminDashboardStats {
+  requireAdminActor(db, actorId);
+  const since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const nowIso = now.toISOString();
+  const count = (sql: string, ...params: unknown[]): number => {
+    const row = db.prepare(sql).get(...params) as { count: number };
+    return row.count;
+  };
+  return {
+    usersCount: count("SELECT COUNT(*) AS count FROM users"),
+    newUsers7d: count("SELECT COUNT(*) AS count FROM users WHERE created_at >= ?", since),
+    upcomingActivities: count(
+      "SELECT COUNT(*) AS count FROM activities WHERE status = 'active' AND hidden_at IS NULL AND starts_at > ?",
+      nowIso,
+    ),
+    hiddenActivities: count(
+      "SELECT COUNT(*) AS count FROM activities WHERE hidden_at IS NOT NULL",
+    ),
+    openReports: count("SELECT COUNT(*) AS count FROM reports WHERE status = 'new'"),
+    totalMessages: count("SELECT COUNT(*) AS count FROM messages"),
+    closedChats: count(
+      "SELECT COUNT(*) AS count FROM activities WHERE chat_closed_at IS NOT NULL",
+    ),
+    closedReports: count(
+      "SELECT COUNT(*) AS count FROM reports WHERE status IN ('reviewed', 'dismissed')",
+    ),
+  };
 }

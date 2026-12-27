@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { Loader2, MessageCircle, SendHorizontal } from "lucide-react";
 import { sendMessageAction } from "@/app/actions/chat";
-import type { ChatMessageView } from "@/lib/types";
+import type { ChatMessageView, ChatReadOnlyReason } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { NoticeBanner } from "@/components/ui/notice-banner";
@@ -85,10 +85,10 @@ export function ChatPanel({
   activityId: string;
   currentUserId: string;
   initialMessages: ChatMessageView[];
-  initialReadOnlyReason: "cancelled" | "blocked" | null;
+  initialReadOnlyReason: ChatReadOnlyReason | null;
 }) {
   const [messages, setMessages] = useState<ChatMessageView[]>(initialMessages);
-  const [readOnlyReason, setReadOnlyReason] = useState<"cancelled" | "blocked" | null>(
+  const [readOnlyReason, setReadOnlyReason] = useState<ChatReadOnlyReason | null>(
     initialReadOnlyReason,
   );
   const canPost = readOnlyReason === null;
@@ -129,7 +129,7 @@ export function ChatPanel({
         const data = (await response.json()) as {
           messages: ChatMessageView[];
           canPost: boolean;
-          readOnlyReason?: "cancelled" | "blocked" | null;
+          readOnlyReason?: ChatReadOnlyReason | null;
         };
         setReadOnlyReason(
           data.readOnlyReason !== undefined
@@ -179,6 +179,9 @@ export function ChatPanel({
       }
       if (result.code === "FORBIDDEN" && result.message.includes("только для чтения")) {
         setReadOnlyReason("cancelled");
+      }
+      if (result.code === "FORBIDDEN" && result.message.includes("закрыто администратором")) {
+        setReadOnlyReason("closed");
       }
       if (result.code === "FORBIDDEN" && result.message.includes("блокировка")) {
         setReadOnlyReason("blocked");
@@ -282,7 +285,9 @@ export function ChatPanel({
         >
           {readOnlyReason === "blocked"
             ? "Нельзя отправлять сообщения: у вас есть блокировка с одним из участников. История сообщений доступна для чтения."
-            : "Обсуждение доступно только для чтения: активность отменена."}
+            : readOnlyReason === "closed"
+              ? "Обсуждение закрыто администратором: читать сообщения можно, писать — нельзя."
+              : "Обсуждение доступно только для чтения: активность отменена."}
         </p>
       )}
     </div>

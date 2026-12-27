@@ -36,6 +36,7 @@ import {
 } from "../src/lib/time";
 import type { ActivityRawInput } from "../src/lib/validation";
 import {
+  BOT_ACCOUNTS,
   DEMO_ACCOUNTS,
   DEMO_PASSWORD,
   LEGACY_DEMO_EMAILS,
@@ -61,6 +62,7 @@ async function main(): Promise<void> {
     ...LEGACY_DEMO_EMAILS,
     ...REMOVED_DEMO_EMAILS,
     ...DEMO_ACCOUNTS.map((account) => account.email),
+    ...BOT_ACCOUNTS.map((account) => account.email),
   ];
 
   const removeDemo = db.prepare(
@@ -140,8 +142,37 @@ async function main(): Promise<void> {
     ids.push(created.userId);
   }
 
+  const bots: Record<string, string> = {};
+  for (const bot of BOT_ACCOUNTS) {
+    const created = await signUp(db, { email: bot.email, password: DEMO_PASSWORD }, now);
+    updateProfile(
+      db,
+      created.userId,
+      {
+        displayName: bot.personName,
+        bio: bot.bio,
+        avatarConfig: serializeAvatarConfig(DEFAULT_AVATAR_CONFIG),
+      },
+      now,
+    );
+    const botAvatarPath = path.resolve("assets", "demo-avatars", `bot-${bot.key}.webp`);
+    if (existsSync(botAvatarPath)) {
+      installDemoAvatar(db, created.userId, `bot-${bot.key}`, readFileSync(botAvatarPath));
+    }
+    bots[bot.key] = created.userId;
+    ids.push(created.userId);
+  }
+
   const anna = users.anna!;
   const boris = users.boris!;
+  const marina = bots.marina!;
+  const sofya = bots.sofya!;
+  const nika = bots.nika!;
+  const dasha = bots.dasha!;
+  const kirill = bots.kirill!;
+  const artem = bots.artem!;
+  const lev = bots.lev!;
+  const grisha = bots.grisha!;
 
   // Анна — проверенный организатор в демо-данных, чтобы показать бейдж и статистику.
   db.prepare("UPDATE users SET verified_organizer_at = ? WHERE id = ?").run(
@@ -218,6 +249,8 @@ async function main(): Promise<void> {
     "19:00",
   );
   joinActivity(db, boris, boardGames, now);
+  joinActivity(db, kirill, boardGames, now);
+  joinActivity(db, marina, boardGames, now);
   sendMessage(
     db,
     anna,
@@ -234,15 +267,22 @@ async function main(): Promise<void> {
   );
   sendMessage(
     db,
-    anna,
+    kirill,
     boardGames,
-    "Супер! Начнём с простых партий, а дальше по настроению. Новичкам всё объясним.",
+    "Я новичок, но очень хочу попробовать :) Можно без опыта?",
     new Date(now.getTime() + 120_000),
   );
+  sendMessage(
+    db,
+    anna,
+    boardGames,
+    "Конечно! Всё объясним на месте. Просто приходите с хорошим настроением.",
+    new Date(now.getTime() + 180_000),
+  );
 
-  // 2. Прогулка.
+  // 2. Прогулка — организатор-бот Марина; Анна участник, Борис не идёт.
   const walk = meetup(
-    boris,
+    marina,
     {
       title: "Утренняя прогулка по ВДНХ с кофе",
       description:
@@ -256,15 +296,16 @@ async function main(): Promise<void> {
     "11:00",
   );
   joinActivity(db, anna, walk, now);
+  joinActivity(db, dasha, walk, now);
   sendMessage(
     db,
-    boris,
+    marina,
     walk,
     "Если будет дождь — перенесём, но прогноз пока хороший. Я буду с пленочным фотоаппаратом.",
     now,
   );
 
-  // 3. Спорт.
+  // 3. Спорт — организатор Борис; Анна не участвует, идут боты.
   const run = meetup(
     boris,
     {
@@ -279,7 +320,8 @@ async function main(): Promise<void> {
     4,
     "09:00",
   );
-  joinActivity(db, anna, run, now);
+  joinActivity(db, artem, run, now);
+  joinActivity(db, dasha, run, now);
   sendMessage(
     db,
     boris,
@@ -288,9 +330,9 @@ async function main(): Promise<void> {
     now,
   );
 
-  // 4. Творчество.
+  // 4. Творчество — организатор-бот Софья; пока набирается (2 из 3 минимума).
   const sketches = meetup(
-    anna,
+    sofya,
     {
       title: "Скетчи в кафе: рисуем людей и кофе",
       description:
@@ -299,29 +341,30 @@ async function main(): Promise<void> {
       district: "Тверской",
       place: "Кофейня «Френч Бейкери» на Тверской, ул. Тверская, 12",
       maxParticipants: "5",
+      minParticipants: "3",
     },
     5,
     "18:30",
   );
-  joinActivity(db, boris, sketches, now);
+  joinActivity(db, anna, sketches, now);
   sendMessage(
     db,
-    boris,
+    anna,
     sketches,
     "Я рисую почти с нуля, но очень хочу попробовать. Возьму простой карандаш и блокнот.",
     now,
   );
   sendMessage(
     db,
-    anna,
+    sofya,
     sketches,
     "Идеально! Начнём с быстрых набросков по 2 минуты, это совсем не страшно.",
     new Date(now.getTime() + 60_000),
   );
 
-  // 5. Полная встреча: разговорный английский.
+  // 5. Полная встреча: разговорный английский — организатор-бот Лев, Борис участник.
   const english = meetup(
-    boris,
+    lev,
     {
       title: "Разговорный английский за кофе",
       description:
@@ -334,10 +377,10 @@ async function main(): Promise<void> {
     6,
     "19:00",
   );
-  joinActivity(db, anna, english, now);
-  sendMessage(db, boris, english, "Speaking only! Тема встречи — планы на выходные.", now);
+  joinActivity(db, boris, english, now);
+  sendMessage(db, lev, english, "Speaking only! Тема встречи — планы на выходные.", now);
 
-  // 6. Встреча в музее.
+  // 6. Встреча в музее — организатор Анна; Борис не идёт.
   const gallery = meetup(
     anna,
     {
@@ -352,11 +395,12 @@ async function main(): Promise<void> {
     9,
     "12:00",
   );
-  joinActivity(db, boris, gallery, now);
+  joinActivity(db, nika, gallery, now);
+  joinActivity(db, grisha, gallery, now);
 
-  // 7. Событие: выставка.
+  // 7. Событие: выставка — организатор-бот Ника; Анна и Борис не идут.
   const avantGarde = event(
-    anna,
+    nika,
     {
       title: "Выставка «Русский авангард»: идём вместе",
       description:
@@ -369,19 +413,21 @@ async function main(): Promise<void> {
     6,
     "18:00",
   );
-  joinActivity(db, boris, avantGarde, now);
+  joinActivity(db, grisha, avantGarde, now);
+  joinActivity(db, dasha, avantGarde, now);
+  joinActivity(db, marina, avantGarde, now);
   sendMessage(
     db,
-    anna,
+    nika,
     avantGarde,
     "Берём билеты заранее на сайте. После выставки можно обсудить увиденное за кофе.",
     now,
   );
-  sendMessage(db, boris, avantGarde, "Я с вами! Куплю билет сегодня.", new Date(now.getTime() + 60_000));
+  sendMessage(db, grisha, avantGarde, "Я с вами! Куплю билет сегодня.", new Date(now.getTime() + 60_000));
 
-  // 8. Событие: лекция.
+  // 8. Событие: лекция — организатор-бот Гриша; Анна и Борис не идут.
   const lecture = event(
-    boris,
+    grisha,
     {
       title: "Лекция «Как читать современное искусство»",
       description:
@@ -394,11 +440,13 @@ async function main(): Promise<void> {
     7,
     "19:30",
   );
-  joinActivity(db, anna, lecture, now);
+  joinActivity(db, nika, lecture, now);
+  joinActivity(db, lev, lecture, now);
+  sendMessage(db, grisha, lecture, "После лекции останемся на кофе — обсудим, что зацепило.", now);
 
-  // 9. Событие в другом городе.
-  event(
-    boris,
+  // 9. Событие в другом городе — организатор-бот Софья.
+  const ceramics = event(
+    sofya,
     {
       title: "Маркет локальной керамики «Руки»",
       description:
@@ -412,8 +460,9 @@ async function main(): Promise<void> {
     9,
     "13:00",
   );
+  joinActivity(db, marina, ceramics, now);
 
-  // 10. Отменённая встреча для архива.
+  // 10. Отменённая встреча для архива — организатор Анна, Борис шёл до отмены.
   const cancelled = meetup(
     anna,
     {
@@ -441,7 +490,13 @@ async function main(): Promise<void> {
   for (const account of DEMO_ACCOUNTS) {
     console.log(`  ${account.label}: ${account.email} / ${DEMO_PASSWORD}`);
   }
-  console.log("Создано: 3 пользователя (1 администратор и 2 пользователя), 10 встреч и событий (включая отменённую).");
+  console.log("Боты для наполнения афиши и чатов (пароль тот же):");
+  for (const bot of BOT_ACCOUNTS) {
+    console.log(`  ${bot.personName}: ${bot.email}`);
+  }
+  console.log(
+    "Создано: 3 демо-аккаунта (1 администратор и 2 пользователя), 8 ботов, 10 встреч и событий (включая отменённую).",
+  );
   console.log("База данных: " + (process.env.DATABASE_PATH || "./data/app.db"));
   console.log("Запуск: run.bat → http://127.0.0.1:3000 (или следующий свободный порт)");
   console.log("В dev-режиме на странице входа также есть кнопки быстрого демо-входа.");

@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { validationError } from "@/lib/forms";
 import { getActorById, requireCompleteActor } from "@/lib/auth/actors";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { logAudit } from "@/lib/audit/service";
 import { parseReportInput, type ReportRawInput } from "@/lib/validation";
 
 function ensureReportRateLimit(actorId: string, now: Date): void {
@@ -76,6 +77,14 @@ export function reportActivity(
       parsed.data.comment,
       now.toISOString(),
     );
+    logAudit(db, {
+      actorId: actor.id,
+      action: "report.create",
+      targetType: "activity",
+      targetId: activity.id,
+      summary: `${actor.display_name || actor.email} пожаловался(ась) на ${activity.kind === "meetup" ? "встречу" : "событие"}`,
+      now,
+    });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       throw new AppError("CONFLICT", "Вы уже отправляли жалобу на эту встречу или событие.");
@@ -112,6 +121,14 @@ export function reportUser(
       parsed.data.comment,
       now.toISOString(),
     );
+    logAudit(db, {
+      actorId: actor.id,
+      action: "report.create",
+      targetType: "user",
+      targetId: target.id,
+      summary: `${actor.display_name || actor.email} пожаловался(ась) на пользователя ${target.display_name || target.email}`,
+      now,
+    });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       throw new AppError("CONFLICT", "Вы уже отправляли жалобу на этого пользователя.");

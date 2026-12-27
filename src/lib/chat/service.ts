@@ -1,23 +1,27 @@
 import type { Db } from "@/lib/db";
 import { LIMITS } from "@/lib/constants";
 import type { ActivityKind } from "@/lib/constants";
-import type { ChatMessageView } from "@/lib/types";
+import type { ChatMessageView, ChatReadOnlyReason } from "@/lib/types";
 import { AppError } from "@/lib/errors";
 import { validationError } from "@/lib/forms";
 import {
+  requireAdminActor,
   requireCompleteActor,
   type ActorRow,
 } from "@/lib/auth/actors";
 import { parseMessageBody } from "@/lib/validation";
 import { formatMessageTime, getAppTimezone } from "@/lib/time";
 import { hasBlockWithAnyParticipant } from "@/lib/social/blocks";
+import { logAudit } from "@/lib/audit/service";
 
 interface ChatActivityRow {
   id: string;
+  title: string;
   kind: ActivityKind;
   status: "active" | "cancelled";
   organizer_id: string;
   hidden_at: string | null;
+  chat_closed_at: string | null;
   organizer_banned_at: string | null;
 }
 
@@ -43,7 +47,8 @@ const BLOCK_FILTER = `
 function getChatActivity(db: Db, activityId: string): ChatActivityRow | undefined {
   return db
     .prepare(
-      `SELECT a.id, a.kind, a.status, a.organizer_id, a.hidden_at, u.banned_at AS organizer_banned_at
+      `SELECT a.id, a.title, a.kind, a.status, a.organizer_id, a.hidden_at, a.chat_closed_at,
+              u.banned_at AS organizer_banned_at
        FROM activities a
        JOIN users u ON u.id = a.organizer_id
        WHERE a.id = ?`,
@@ -90,10 +95,11 @@ function getReadOnlyReason(
   db: Db,
   activity: ChatActivityRow,
   actorId: string,
-): "cancelled" | "blocked" | null {
+): ChatReadOnlyReason | null {
   if (activity.status !== "active" || activity.hidden_at || activity.organizer_banned_at) {
     return "cancelled";
   }
+  if (activity.chat_closed_at) return "closed";
   if (hasBlockWithAnyParticipant(db, activity.id, actorId)) return "blocked";
   return null;
 }
@@ -129,7 +135,7 @@ export function listMessagesAfter(
   activityId: string,
   afterId: number,
   now: Date = new Date(),
-): { messages: ChatMessageView[]; canPost: boolean; readOnlyReason: "cancelled" | "blocked" | null } {
+): { messages: ChatMessageView[]; canPost: boolean; readOnlyReason: ChatReadOnlyReason | null } {
   const { actor, activity } = requireParticipantContext(db, actorId, activityId);
   const safeAfterId = Number.isFinite(afterId) && afterId > 0 ? Math.floor(afterId) : 0;
   const rows = db
@@ -176,6 +182,12 @@ export function sendMessage(
         "Обсуждение доступно только для чтения: активность отменена.",
       );
     }
+    if (activity.chat_closed_at) {
+      throw new AppError(
+        "FORBIDDEN",
+        "Обсуждение закрыто администратором: отправлять сообщения нельзя.",
+      );
+    }
     if (hasBlockWithAnyParticipant(db, activityId, actor.id)) {
       throw new AppError(
         "FORBIDDEN",
@@ -207,4 +219,81 @@ export function sendMessage(
       avatarImage: insertedAuthor.avatar_image || null,
     },
   };
+}
+
+/** Полный список сообщений для администратора: без фильтра блокировок и без участия в активности. */
+export function listAdminChatMessages(
+  db: Db,
+  actorId: string | null | undefined,
+  activityId: string,
+  now: Date = new Date(),
+  limit = 200,
+): ChatMessageView[] {
+  requireAdminActor(db, actorId);
+  const activity = db.prepare("SELECT id FROM activities WHERE id = ?").get(activityId);
+  if (!activity) throw new AppError("NOT_FOUND", "Встреча или событие не найдены.");
+
+  const safeLimit = Math.min(500, Math.max(1, limit));
+  const rows = db
+    .prepare(
+      `SELECT * FROM (
+         SELECT m.id, m.activity_id, m.body, m.created_at,
+                u.id AS author_id, u.display_name AS author_name, u.avatar_config AS author_avatar,
+                u.avatar_image AS author_avatar_image
+         FROM messages m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.activity_id = ?
+         ORDER BY m.id DESC
+         LIMIT ?
+       ) AS recent
+       ORDER BY id ASC`,
+    )
+    .all(activityId, safeLimit) as MessageRow[];
+  return rows.map((row) => toMessageView(row, now));
+}
+
+/** Удаление сообщения администратором с записью в журнал. Возвращает id активности. */
+export function adminDeleteMessage(
+  db: Db,
+  actorId: string | null | undefined,
+  messageId: number,
+  now: Date = new Date(),
+): string {
+  const admin = requireAdminActor(db, actorId);
+  const message = db
+    .prepare(
+      `SELECT m.id, m.activity_id, m.body, m.user_id, a.title AS activity_title,
+              u.display_name AS author_name, u.email AS author_email
+       FROM messages m
+       JOIN activities a ON a.id = m.activity_id
+       JOIN users u ON u.id = m.user_id
+       WHERE m.id = ?`,
+    )
+    .get(messageId) as
+    | {
+        id: number;
+        activity_id: string;
+        body: string;
+        user_id: string;
+        activity_title: string;
+        author_name: string;
+        author_email: string;
+      }
+    | undefined;
+  if (!message) throw new AppError("NOT_FOUND", "Сообщение не найдено.");
+
+  const excerpt = message.body.length > 80 ? `${message.body.slice(0, 77)}…` : message.body;
+  const apply = db.transaction(() => {
+    db.prepare("DELETE FROM messages WHERE id = ?").run(messageId);
+    logAudit(db, {
+      actorId: admin.id,
+      action: "admin.message_delete",
+      targetType: "activity",
+      targetId: message.activity_id,
+      summary: `Удалено сообщение #${messageId} в «${message.activity_title}» (автор: ${message.author_name || message.author_email}): «${excerpt}»`,
+      now,
+    });
+  });
+  apply.immediate();
+  return message.activity_id;
 }

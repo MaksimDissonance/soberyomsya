@@ -98,6 +98,8 @@ export interface ActivityDetails {
   status: ActivityEffectiveStatus;
   isCancelled: boolean;
   isFinished: boolean;
+  isChatClosed: boolean;
+  chatClosedAt: string | null;
   isHidden: boolean;
   organizerBanned: boolean;
   participantsCount: number;
@@ -125,6 +127,8 @@ export interface ChatMessageView {
   timeLabel: string;
   author: PublicUser;
 }
+
+export type ChatReadOnlyReason = "cancelled" | "blocked" | "closed";
 
 export interface ReportableUserProfile {
   id: string;
@@ -206,6 +210,53 @@ export interface NotificationView {
   createdAt: string;
   timeLabel: string;
   readAt: string | null;
+}
+
+export interface AdminActivityItem {
+  id: string;
+  kind: ActivityKind;
+  title: string;
+  category: Category;
+  startsAt: string;
+  city: string;
+  place: string;
+  status: "active" | "cancelled";
+  hiddenAt: string | null;
+  chatClosedAt: string | null;
+  createdAt: string;
+  organizer: {
+    id: string;
+    displayName: string;
+    email: string;
+    bannedAt: string | null;
+  };
+  participantsCount: number;
+  messagesCount: number;
+  lastMessageAt: string | null;
+}
+
+export interface AuditLogItem {
+  id: number;
+  actorId: string | null;
+  actorName: string;
+  actorEmail: string;
+  action: string;
+  actionLabel: string;
+  targetType: string;
+  targetId: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface AdminDashboardStats {
+  usersCount: number;
+  newUsers7d: number;
+  upcomingActivities: number;
+  hiddenActivities: number;
+  openReports: number;
+  totalMessages: number;
+  closedChats: number;
+  closedReports: number;
 }
 
 export interface CatalogResult {

@@ -5,7 +5,11 @@ import { getDb } from "@/lib/db";
 import { listAdminUsers } from "@/lib/admin/service";
 import { formatShortDate } from "@/lib/time";
 import { Avatar } from "@/components/ui/avatar";
-import { AdminOrganizerVerifyButton, AdminUserBanButton } from "@/components/forms/admin-forms";
+import {
+  AdminOrganizerVerifyButton,
+  AdminRevokeSessionsButton,
+  AdminUserBanButton,
+} from "@/components/forms/admin-forms";
 
 export const metadata: Metadata = { title: "Пользователи" };
 
@@ -21,7 +25,9 @@ export default async function AdminUsersPage() {
           Бан завершает все сессии, запрещает вход, убирает активности пользователя из афиши и
           закрывает новые жалобы на него. Разбан возвращает доступ. Администраторов и себя
           заблокировать нельзя. Подтверждение организатора ставит бейдж «Проверен» в профиле и на
-          его встречах — отмечайте так тех, кого знаете лично или проверили вручную.
+          его встречах — отмечайте так тех, кого знаете лично или проверили вручную. Кнопка
+          «Завершить сессии» выкидывает пользователя из всех браузеров и приложений, не блокируя
+          аккаунт.
         </p>
       </div>
 
@@ -68,6 +74,13 @@ export default async function AdminUsersPage() {
                     С нами с {formatShortDate(user.createdAt)} · Активностей:{" "}
                     {user.activitiesCount} · Жалоб на пользователя: {user.reportsAgainstCount}
                     {user.bannedAt ? ` · Забанен ${formatShortDate(user.bannedAt)}` : ""}
+                    {" · "}
+                    <Link
+                      href={`/admin/audit?q=${encodeURIComponent(user.email)}`}
+                      className="text-accent no-underline hover:underline"
+                    >
+                      действия в журнале
+                    </Link>
                   </p>
                 </div>
               </div>
@@ -77,6 +90,11 @@ export default async function AdminUsersPage() {
                   verified={Boolean(user.verifiedOrganizerAt)}
                   disabled={Boolean(user.bannedAt) && !user.verifiedOrganizerAt}
                   disabledReason="Сначала разблокируйте пользователя"
+                />
+                <AdminRevokeSessionsButton
+                  userId={user.id}
+                  disabled={isSelf}
+                  disabledReason="Это завершит вашу текущую сессию"
                 />
                 <AdminUserBanButton
                   userId={user.id}

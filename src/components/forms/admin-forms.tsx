@@ -2,10 +2,14 @@
 
 import { useActionState } from "react";
 import {
+  adminDeleteMessageAction,
   adminHideActivityAction,
+  adminRevokeUserSessionsAction,
+  adminSetChatClosedAction,
   adminSetOrganizerVerifiedAction,
   adminSetReportStatusAction,
   adminSetUserBannedAction,
+  adminUnhideActivityAction,
 } from "@/app/actions/admin";
 import type { ReportStatus } from "@/lib/constants";
 import type { FormState } from "@/lib/forms";
@@ -101,6 +105,142 @@ export function ReportAdminActions({
         )}
       </div>
       <ActiveStateMessage states={[statusState, hideState, banState]} />
+    </div>
+  );
+}
+
+function SmallStateMessage({ state }: { state: FormState }) {
+  if (!state || !state.message) return null;
+  return (
+    <p
+      className={state.ok ? "text-xs font-semibold" : "field-error"}
+      role={state.ok ? "status" : "alert"}
+      style={state.ok ? { color: "var(--success-ink)" } : undefined}
+    >
+      {state.message}
+    </p>
+  );
+}
+
+export function AdminActivityHiddenButton({
+  activityId,
+  hidden,
+}: {
+  activityId: string;
+  hidden: boolean;
+}) {
+  const [state, action, pending] = useActionState(
+    hidden ? adminUnhideActivityAction : adminHideActivityAction,
+    null,
+  );
+  return (
+    <div className="space-y-1.5">
+      <form action={action}>
+        <input type="hidden" name="activityId" value={activityId} />
+        {hidden ? (
+          <button type="submit" className="btn btn-outline btn-sm" disabled={pending}>
+            {pending ? "Возвращаем…" : "Вернуть в афишу"}
+          </button>
+        ) : (
+          <ConfirmSubmitButton
+            label="Скрыть из афиши"
+            confirmLabel="Точно скрыть?"
+            cancelLabel="Отмена"
+            className="btn btn-danger btn-sm"
+            pending={pending}
+            pendingLabel="Скрываем…"
+          />
+        )}
+      </form>
+      <SmallStateMessage state={state} />
+    </div>
+  );
+}
+
+export function AdminChatToggleButton({
+  activityId,
+  closed,
+}: {
+  activityId: string;
+  closed: boolean;
+}) {
+  const [state, action, pending] = useActionState(adminSetChatClosedAction, null);
+  return (
+    <div className="space-y-1.5">
+      <form action={action}>
+        <input type="hidden" name="activityId" value={activityId} />
+        <input type="hidden" name="closed" value={closed ? "false" : "true"} />
+        <button
+          type="submit"
+          className={closed ? "btn btn-soft btn-sm" : "btn btn-danger btn-sm"}
+          disabled={pending}
+        >
+          {pending ? "Сохраняем…" : closed ? "Открыть чат" : "Закрыть чат"}
+        </button>
+      </form>
+      <SmallStateMessage state={state} />
+    </div>
+  );
+}
+
+export function AdminDeleteMessageButton({ messageId }: { messageId: number }) {
+  const [state, action, pending] = useActionState(adminDeleteMessageAction, null);
+  return (
+    <div className="space-y-1">
+      <form action={action}>
+        <input type="hidden" name="messageId" value={messageId} />
+        <ConfirmSubmitButton
+          label="Удалить"
+          confirmLabel="Точно удалить?"
+          cancelLabel="Отмена"
+          className="btn btn-ghost btn-sm"
+          pending={pending}
+          pendingLabel="Удаляем…"
+        />
+      </form>
+      <SmallStateMessage state={state} />
+    </div>
+  );
+}
+
+export function AdminRevokeSessionsButton({
+  userId,
+  disabled = false,
+  disabledReason,
+}: {
+  userId: string;
+  disabled?: boolean;
+  disabledReason?: string;
+}) {
+  const [state, action, pending] = useActionState(adminRevokeUserSessionsAction, null);
+
+  if (disabled) {
+    return (
+      <button
+        type="button"
+        className="btn btn-outline btn-sm"
+        disabled
+        title={disabledReason}
+      >
+        Завершить сессии
+      </button>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <form action={action}>
+        <input type="hidden" name="userId" value={userId} />
+        <ConfirmSubmitButton
+          label="Завершить сессии"
+          confirmLabel="Точно завершить?"
+          cancelLabel="Отмена"
+          className="btn btn-outline btn-sm"
+          pending={pending}
+          pendingLabel="Завершаем…"
+        />
+      </form>
+      <SmallStateMessage state={state} />
     </div>
   );
 }
